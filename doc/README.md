@@ -1,14 +1,15 @@
-# Documents
+# doc/: rules for writing and editing decks
 
-This repository is public. Keep `doc/` and the other documents `AGENTS.md` points to (`tools/README.md`) to rules and their technical reasons; leave out dates, history, who decided, and anything specific to one author's machine or tools.
+Find the row for what you are doing and read that file. Know-how that ordinary editing does not need (builds, deploys, the theme, the reference implementation, problems that came up before) is in [knowhow/](knowhow/README.md).
 
-## Index
-
-- **[doc/project.md](project.md)** — project overview, tech stack
-- **[doc/deck-conventions.md](deck-conventions.md)** — deck conventions (those of ai-lectures plus the course-specific additions)
-- **[doc/build.md](build.md)** — build commands, self-contained reproducible builds
-- **[doc/deploy.md](deploy.md)** — deploy command
-- **[tools/README.md](../tools/README.md)** — frozen output (`freeze_cells.py`), seeds, the figure limit (`fig_cap.py`)
-- **[doc/course-arc.md](course-arc.md)** — course narrative, per-lecture specs, measured-facts log, open decisions
-- **[doc/troubleshooting.md](troubleshooting.md)** — CSS/JS layer gotchas (same as `ai-lectures`)
-- **[ai-lectures: doc/engaging-lecture-design.md](https://github.com/rkskmt/ai-lectures/blob/develop/doc/engaging-lecture-design.md)** — the lecture-design playbook both courses follow
+| If you are … | Read |
+|---|---|
+| looking up what the course is, or its tech stack | [project.md](project.md) |
+| designing or restructuring a lecture | [course-arc.md](course-arc.md); the playbook it follows: [ai-lectures: doc/engaging-lecture-design.md](https://github.com/rkskmt/ai-lectures/blob/develop/doc/engaging-lecture-design.md) |
+| writing or editing a deck (`*.qmd`) | [deck-conventions.md](deck-conventions.md), then [writing-notes.md](writing-notes.md) |
+| writing or reviewing the sentences of a slide | [slide-prose.md](slide-prose.md) |
+| writing a number, a result or an observation callout into slide text | [numbers.md](numbers.md) |
+| citing a measured value, or changing a model size in a deck | [course-arc.md](course-arc.md) §実測ログ |
+| reading a data file or a saved run in a cell | [data-files.md](data-files.md) |
+| editing a cell that trains, samples or draws from a trained model (`frz-…`), or setting a seed | [tools/README.md](../tools/README.md) |
+| changing the model classes a deck shows (`Head` … `GPT`) | [knowhow/refimpl.md](knowhow/refimpl.md) |

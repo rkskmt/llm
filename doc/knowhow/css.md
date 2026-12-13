@@ -1,4 +1,4 @@
-# Troubleshooting
+# CSS: which file to edit, and the two layers
 
 ## Which CSS file to edit
 
@@ -25,15 +25,3 @@ different selectors (both go in the extension `custom.css`):
 | Pre margin/padding for line numbers | `pre.numberSource` |
 | Language class on pre | `pre.shell`, `pre.python`, etc. |
 | Syntax highlight spans | `code span.kw`, `code span.im`, etc. |
-
-## Stale cache after changes
-
-If changes to `_metadata.yaml`, the extension CSS/JS, or `.qmd` files don't
-appear, clear both `_site` and `.quarto` and restart preview:
-
-```bash
-rm -rf _site .quarto && quarto preview --port 4322
-```
-
-The browser may also cache `custom.css` — hard-reload (Ctrl+Shift+R) when a CSS
-change still doesn't show.
