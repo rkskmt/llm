@@ -2,7 +2,7 @@
 
 第1コース（`ai` リポジトリ、全14回・MNIST自作で完結）の続編。対象は IP3200（Python・pandas・matplotlib・API）と AI講義（分類→勾配降下→NN→backprop→NumPy で MNIST 自作。PyTorch は参考資料で、必修ではない）を修了した次年次の学生。
 
-設計の根拠は [ai/doc/engaging-lecture-design.md](../../ai/doc/engaging-lecture-design.md)（コールドオープン・問いかけ→めくり・1セクション1データ・実データ主義）。執筆規約は `ai/CLAUDE.md` に準拠（スライド区切り・演習レジスタ・EN併記・identity scrub 等）。リポジトリの雛形は `ai` の完全ミラー（cleanslidekit / D2 / peek / badge / 検索 / カード型 index / handouts PDF）。
+設計の根拠は [ai/doc/engaging-lecture-design.md](../../ai/doc/engaging-lecture-design.md)（コールドオープン・問いかけ→めくり・1セクション1データ・実データ主義）。執筆規約は `ai/doc/` の deck-writing.md・deck-code.md・deck-markup.md に準拠（スライド区切り・演習レジスタ・EN併記・identity scrub 等）。リポジトリの雛形は `ai` の完全ミラー（cleanslidekit / D2 / peek / badge / 検索 / カード型 index / handouts PDF）。
 
 ## コンセプト（1行）
 
