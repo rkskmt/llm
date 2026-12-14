@@ -1,6 +1,6 @@
 # LLM Lectures
 
-「次の1文字を当てる」から小さなGPTの自作まで — Transformer・言語モデルに関するQuartoスライド。
+次の1文字の予測から小さな GPT の実装まで、Transformer と言語モデルを扱う Quarto スライド。
 [AI Lectures](https://rkskmt.github.io/ai-lectures/)（分類→勾配降下→NN→MNIST自作）の続編。
 
 🔗 **ライブ版 → https://rkskmt.github.io/llm-lectures/**

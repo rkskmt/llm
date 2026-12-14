@@ -1,25 +1,22 @@
 ---
-title: "Q・K・V"
-subtitle: "self-attention の実装 — 有名な式の正体は行列積と softmax だけ"
+title: "Self-Attention"
+subtitle: "query・key・value を行列で作る"
 ---
 
-## 前回の振り返り
+## ここまで
 
-- attention＝3ステップの表計算：**関連度（内積）→ 割合（softmax）→ 重み付き平均**
-- 手計算も検算も済んだ。残った疑問はこれだった
+- attention：**関連度（query と key の内積）→ 割合（softmax）→ value の重み付き平均**
 
-::: {.callout-important title="前回の宿題"}
-名札 $k$・持ってる情報 $v$・探しもの $q$ の中身は、**誰が書くのか？**
+::: {.callout-note title="今回の主題"}
+query $q$・key $k$・value $v$ のベクトルを、どう作るか
 :::
 
-::: {.fragment}
-- 答え：文字の埋め込みベクトルから、**行列1枚ずつで変換して作る**。行列の中身は学習まかせ
-:::
+- 文字の埋め込みベクトルに**行列を掛けて**作る（行列は学習する）
 
 
-## なぜ変換が要るのか — 埋め込みそのままだと
+## 埋め込みをそのまま使う場合
 
-- 変換などせず、==埋め込み $x$ どうしの内積==を関連度にすればよさそうに見える：スコア $= XX^\top$
+- 変換せずに、==埋め込み $x$ どうしの内積==を関連度にする方法：スコア $= XX^\top$
 
 ```{python}
 #| echo: true
@@ -29,12 +26,17 @@ X = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])   # 3文字ぶんの埋め込
 print(X @ X.T)
 ```
 
-- 対角（自分×自分）が最有力 — 自分の埋め込みに一番似ているのは自分。==重みが自分に集中して==、他の文字の情報がほとんど混ざらない
-- しかも内積は**対称**：「AがBを見る強さ」＝「BがAを見る強さ」。だが言語の関係は非対称 — ==「まだ」には「名前」が要るが、「名前」に「まだ」は要らない==
-- 結論：**「私が探すもの」と「私が掲げる看板」は別物にしたい** — だから変換を挟む
+::: {.callout-note title="結果"}
+- 対角（自分と自分の内積）が大きい（自分の埋め込みに最も似ているのは自分）
+  - ==重みが自分に集中し==、ほかの文字の情報がほとんど混ざらない
+- 内積は**対称**で、AがBを見る強さとBがAを見る強さが同じになる
+  - 言語の関係は非対称（==「まだ」には「名前」が要るが、「名前」に「まだ」は要らない==）
+:::
+
+- **探す情報（query）と、持っている情報の目印（key）を別のベクトルにする**ために、変換を挟む
 
 
-## q・k・v の作り方 — 行列を1枚ずつ
+## query・key・value を行列で作る
 
 - 文字の埋め込み $\vec{\vphantom{b}x}$ から、3種類のベクトルを作る
 
@@ -46,9 +48,9 @@ $$
 
 | 記号 | 名前 | 役割 |
 |---|---|---|
-| $Q$ | **クエリ**（[query]{.en}） | 探しもの：「いま何の情報が欲しいか」 |
-| $K$ | **キー**（[key]{.en}） | 名札：「私はこういう情報を持っている」 |
-| $V$ | **バリュー**（[value]{.en}） | 中身：実際に混ぜられて運ばれる情報 |
+| $Q$ | **query** | いまの位置が探している情報 |
+| $K$ | **key** | 各文字が持つ情報の目印 |
+| $V$ | **value** | 重み付き平均で混ぜる中身 |
 
 ```{.d2 sketch="true" width="72%"}
 direction: right
@@ -56,26 +58,28 @@ X: "埋め込み x\n(1文字ぶん)" { style.fill: "#e1f5ff" }
 WQ: "W_Q" { style.fill: "#fff4e1" }
 WK: "W_K" { style.fill: "#fff4e1" }
 WV: "W_V" { style.fill: "#fff4e1" }
-Q: "q 探しもの" { style.fill: "#f5b7b1" }
-K: "k 名札" { style.fill: "#fdebd0" }
-V: "v 中身" { style.fill: "#d5f5e3" }
+Q: "q（query）" { style.fill: "#f5b7b1" }
+K: "k（key）" { style.fill: "#fdebd0" }
+V: "v（value）" { style.fill: "#d5f5e3" }
 X -> WQ -> Q
 X -> WK -> K
 X -> WV -> V
 ```
 
-- $W_Q, W_K, W_V$ は勾配降下で学習されるただの行列 — ==「どこを見るべきか」が学習される==とは、この3枚が育つこと
+- $W_Q, W_K, W_V$ は勾配降下法で学習する行列
+  - ==どこを見るかを学習する==とは、この3つの行列を学習すること
 
 
-## 全位置いっせいに
+## 全文字を一度に変換する
 
-- 文が $T$ 文字なら、埋め込みを縦に積んだ行列 $X$（$T$ 行）に掛ければ**全文字ぶん一度に**変換できる — 行列積は==内積の一括処理機==
+- 文が $T$ 文字なら、埋め込みを縦に積んだ行列 $X$（$T$ 行）に掛けて、**全文字を一度に**変換できる
+  - 行列積は==多数の内積をまとめて計算する==
 
 ```{python}
 #| echo: true
 import numpy as np
 
-X = np.array([[1.0, 0.0],     # 3文字ぶんの埋め込み（おもちゃサイズ）
+X = np.array([[1.0, 0.0],     # 3文字ぶんの埋め込み（小さな例）
               [0.0, 1.0],
               [1.0, 1.0]])
 Wq = np.array([[1.0, 0.0], [1.0, 1.0]])
@@ -83,18 +87,18 @@ Wk = np.array([[1.0, 1.0], [0.0, 1.0]])
 Wv = np.array([[1.0, 0.0], [0.0, 1.0]])
 
 Q, K, V = X @ Wq, X @ Wk, X @ Wv
-scores = Q @ K.T                  # ① 全ペアの関連度を一撃で
+scores = Q @ K.T                  # ① すべての組の関連度
 print(scores)
 ```
 
-- `Q @ K.T` の $(i, j)$ 成分＝「$i$ 文字目の探しもの」と「$j$ 文字目の名札」の内積
+- `Q @ K.T` の $(i, j)$ 成分：$i$ 文字目の query と $j$ 文字目の key の内積
 - ==関連度の表（$T \times T$）==が1回の行列積で出る
 
 
-## スケーリング — 内積は次元で膨らむ
+## 次元が大きいと内積も大きくなる
 
 ::: {.callout-important title="質問"}
-ベクトルの次元 $d$ を 2 → 64 に増やすと、ランダムな2本の内積の典型的な大きさは何倍になる？
+ベクトルの次元 $d$ を 2 → 64 に増やしたとき、ランダムな2本の内積の典型的な大きさは何倍になる？
 :::
 
 ```{python}
@@ -109,21 +113,21 @@ for d in [2, 64]:
 ```
 
 ::: {.fragment}
-- 足し合わせる項が $d$ 個あるので $\sqrt{d}$ 倍で膨らむ（2→64 で約5.7倍）
+- 足し合わせる項が $d$ 個あるので、大きさは $\sqrt{d}$ に比例する（2→64 で約5.7倍）
 - スコアが大きすぎると softmax の重みが**一極集中**して、ほぼ1文字しか混ざらなくなる
 
 ```{python}
 #| echo: true
-s = np.array([8.0, 0.0, -8.0])            # d=64 スケールの生スコア
+s = np.array([8.0, 0.0, -8.0])            # d=64 程度の大きさのスコア
 e = np.exp(s); print("そのまま:", (e / e.sum()).round(4))
 e = np.exp(s / 8); print("÷√64  :", (e / e.sum()).round(4))
 ```
 
-- だからスコアを $\sqrt{d}$ で割ってから softmax する — それだけの話
+- スコアを $\sqrt{d}$ で割ってから softmax に入れる
 :::
 
 
-## 完成形 — 論文の式と3ステップ
+## 論文の式と3つのステップ
 
 - 2017年の論文 *Attention Is All You Need* の中心の式：
 
@@ -131,17 +135,17 @@ $$
 \mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d}}\right) V
 $$
 
-| 式の部品 | 3ステップでの正体 |
+| 式の部品 | 3つのステップとの対応 |
 |---|---|
 | $QK^\top$ | ① 関連度を測る（全ペアの内積） |
-| $\sqrt{d}$ で割る | ①′ 膨らみ補正 |
+| $\sqrt{d}$ で割る | ①′ 大きさの補正 |
 | $\mathrm{softmax}$ | ② 割合にする（行ごとに合計1） |
 | $\cdots V$ | ③ 重み付き平均で混ぜる |
 
-- ==行列積2回と softmax 1回==。世界を変えた式の中身は、先週の手計算
+- ==行列積2回と softmax 1回==で、中身は[手計算](attention-intuition.qmd#peek-attn-calc){.peek}と同じ
 
 
-## 通しで動かす {#peek-qkv-full}
+## 全体を通して計算する {#peek-qkv-full}
 
 ```{python}
 #| echo: true
@@ -165,10 +169,10 @@ print(out.round(3))
 ```
 
 - 出力は**文字ごとに1本**：3文字入れたら、文脈つきベクトルが3本返る
-- **self-attention**：どの文字も「自分の探しもの」で全員を見る計算
+- **self-attention**：各文字が自分の query で、同じ文のすべての文字を見る計算
 
 
-## Attention weight を絵にする
+## Attention weight のヒートマップ
 
 ```{python}
 #| echo: false
@@ -186,7 +190,7 @@ for i in range(3):
         ax.text(j, i, f"{weights[i, j]:.2f}", ha="center", va="center",
                 color="white" if weights[i, j] > 0.5 else "#1a5276")
 ax.set_xlabel("見られる側（K）"); ax.set_ylabel("見る側（Q）")
-ax.set_title("attention weight — 各行の合計が1")
+ax.set_title("attention weight（各行の合計が1）")
 plt.tight_layout()
 plt.show()
 ```
@@ -197,24 +201,26 @@ plt.show()
 
 ## 訓練済みモデルの attention weight {.badge-practice}
 
-この講義の最終形 —『吾輩は猫である』で訓練済みの自作GPT — の attention weight を、今日の道具だけで読んでみる。
+『吾輩は猫である』で訓練した GPT（この講義の最後に作るモデル）の attention weight を読む。
 
 <iframe src="explorer/index.html#view=attn&layer=0&head=1" width="100%" height="560" loading="lazy" style="border: 1px solid #ccc; border-radius: 6px; background: white;"></iframe>
 
-0. 上の文字をクリックして、弧（＝クリックした文字から各文字への重み）の行き先を観察
-1. この head 1 が「何を見る係」なのか、ひとことで言語化
-2. 左の head 0・head 3 のサムネイルをクリックして、係の違いを確認（q・k・v の3枚のヒートマップも本物）
+0. 上の文字をクリックし、弧（クリックした文字から各文字への重み）がどこに向かうかを見る
+1. head 1 がどの文字を重く見るかを、一言で書く
+2. 左の head 0・head 3 のサムネイルをクリックし、head 1 との違いを一言で書く（q・k・v のヒートマップも訓練済みモデルの値）
 
-::: {.callout-important title="気づいてしまった人へ"}
-attention weight の**右上半分がきれいに空**になっている。今日の式 $\mathrm{softmax}(QK^\top/\sqrt{d})\,V$ のままでは、こうはならないはず — なぜか。次回の主役。
+::: {.callout-important title="質問"}
+attention weight の**右上半分がすべて0**になっている。この回の式 $\mathrm{softmax}(QK^\top/\sqrt{d})\,V$ では、こうはならない。なぜか？
 :::
 
 [エクスプローラを別タブで開く](explorer/index.html#view=attn&layer=0&head=1){target="_blank"}
 
 
-## PyTorch 部品にしておく
+## nn.Module にする
 
-- あとで組み立てやすいよう、部品をクラスにする。PyTorch の部品の型が `nn.Module`：[`__init__` に持ち物（層）、`forward` に計算手順]{.hl}を書けば、`sa(x)` と呼べる部品になる
+- あとで組み合わせるため、クラスにする
+- `nn.Module`：PyTorch の部品の型
+  - [`__init__` に層、`forward` に計算手順]{.hl}を書くと `sa(x)` で呼べる
 
 ```{python}
 #| echo: true
@@ -241,7 +247,8 @@ x = torch.randn(5, 8)                           # 5文字・8次元
 print(sa(x).shape)
 ```
 
-- forward は実質3行。`bias=False` は「行列1枚」を式のとおりに書いただけ
+- `forward` の計算は3行
+- `bias=False`：式 $\vec{\vphantom{b}q} = \vec{\vphantom{b}x}\, W_Q$ にバイアスがないため
 
 
 ## **Tweak** 行列を変えて attention weight を動かす {.badge-practice}
@@ -251,31 +258,27 @@ print(sa(x).shape)
 ::: {.tweak}
 | 変えること | 何が起きるか |
 |--|--|
-| `Wq` を `np.eye(2)`（単位行列）に | 探しものが埋め込みそのままになる。表はどう動く？ |
-| `Wv` を `np.zeros((2, 2))` に | 重みはそのままなのに、出力だけ全部ゼロになる — QK と V の分業を確認 |
-| スコアを `* 10` してから softmax | 重みが一極集中する（スケーリングの逆実験） |
+| `Wq` を `np.eye(2)`（単位行列）に | query が埋め込みと同じになる。重みはどう変わる？ |
+| `Wv` を `np.zeros((2, 2))` に | 重みは変わらず、出力だけがすべて0になる（Q・K と V の役割の違い） |
+| スコアを `* 10` してから softmax | 重みが特定の文字に集中する（$\sqrt{d}$ で割るのと逆の操作） |
 :::
 
-::: {.callout-tip title="ここで観察"}
-- **attention weight（どこを見るか）は Q と K だけ**で決まり、**運ばれる中身は V だけ**が決める。この分業が attention の設計の核心
+::: {.callout-tip title="結果"}
+- **attention weight（どこを見るか）は Q と K だけ**で決まり、**混ぜる中身は V だけ**で決まる
 :::
 
 
 ## まとめ
 
-- 埋め込みそのままの内積では「自分に吸い付く・対称すぎる」— ==探すものと看板を別物にする==のが変換の狙い
-- Q（探しもの）・K（名札）・V（中身）は、埋め込みに**行列を1枚ずつ**掛けて作る — その行列が学習される
-- 全ペアの関連度は `Q @ K.T` 一撃。$\sqrt{d}$ で膨らみを補正してから softmax
-- $\mathrm{softmax}(QK^\top / \sqrt{d})\, V$ — 行列積2回＋softmax。もう読める
-- 出力は文字ごとに1本の文脈つきベクトル。自分たちで自分たちを見るので **self-attention**
+- 埋め込みどうしの内積だけでは、重みが自分に集中し、関係も対称になる
+  - ==query と key を別のベクトルにする==ために変換を挟む
+- Q・K・V は、埋め込みにそれぞれの**行列**を掛けて作る（行列は学習する）
+- すべての組の関連度は `Q @ K.T` で計算し、$\sqrt{d}$ で割ってから softmax
+- $\mathrm{softmax}(QK^\top / \sqrt{d})\, V$：行列積2回と softmax
+- 出力は文字ごとの文脈つきベクトル（同じ文の文字どうしで計算するので **self-attention**）
 
 ::: {.small}
-**現在の設計図**　埋め込み → Q・K・V → ==$QK^\top / \sqrt{d}$ → softmax → $V$==
-:::
-
-::: {.callout-note title="次回予告"}
-実はこの仕組み、言語モデルに使うには**2つの大問題**を抱えている。
-ひとつ：文字の順番を知らない。ふたつ：**未来がカンニングできてしまう**。
+**ここまでのモデル**　埋め込み → Q・K・V → ==$QK^\top / \sqrt{d}$ → softmax → $V$==
 :::
 
 
@@ -283,7 +286,7 @@ print(sa(x).shape)
 
 以下の問題を解け（問題1は先に紙で答えてからコードで確認）。
 
-### 問題1：形を追いかける
+### 問題1：行列の形
 
 $T = 5$ 文字、埋め込み $d = 8$、`head_size` $= 4$ のとき、次の行列の形（行数×列数）をそれぞれ答えよ。
 
@@ -295,7 +298,7 @@ $T = 5$ 文字、埋め込み $d = 8$、`head_size` $= 4$ のとき、次の行�
 
 ### 問題2：attention weight を行ごとに合計する
 
-本編の「通しで動かす」コードで、`weights` の**各行の合計**を計算して1になることを確かめよ。列の合計はどうか。1にならないのはなぜか、1行で説明せよ。
+本編の[全体を通した計算](#peek-qkv-full){.peek}のコードで、`weights` の**各行の合計**を計算して1になることを確かめよ。列の合計はどうか。1にならないのはなぜか、1行で説明せよ。
 
 
 ## 解答例
@@ -326,5 +329,5 @@ Wv = np.array([[1.0, 0.0], [0.0, 1.0]])
 weights = softmax_rows((X @ Wq) @ (X @ Wk).T / np.sqrt(2))
 print("行の合計:", weights.sum(axis=1).round(3))
 print("列の合計:", weights.sum(axis=0).round(3))
-# softmax は行ごとに掛けた（見る側ごとに重みの合計が1）。列＝「見られた合計」は自由
+# softmax は行ごとに計算する（見る側ごとに重みの合計が1）。列の合計には制約がない
 ```

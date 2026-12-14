@@ -1,20 +1,20 @@
 ---
-title: "小さなGPTを訓練する"
-subtitle: "32万字を流し込んで、火を入れる"
+title: "GPT の訓練"
+subtitle: "『吾輩は猫である』32万字で学習する"
 ---
 
-## 前回の振り返り
+## ここまで
 
-- GPT の全身が完成した：埋め込み → ブロック×2 → 語彙スコア。**約82万パラメータ**
-- ただし中身はまだ乱数 — 今日、『吾輩は猫である』**32万字**を流し込んで学習させる
+- GPT：埋め込み → ブロック×2 → 語彙スコア（**約82万パラメータ**）
+- パラメータはまだ初期値（乱数）なので、『吾輩は猫である』**32万字**で学習する
 
 ::: {.callout-note}
-今日から前回組んだクラス一式を `gpt.py` として使う。
-[gpt.py](tools/refimpl/gpt.py) をダウンロードして、自分のスクリプトと同じフォルダに置く。
+- これまでに組んだクラスを、`gpt.py` として使う
+- [gpt.py](tools/refimpl/gpt.py) をダウンロードして、自分のスクリプトと同じフォルダに置く
 :::
 
 
-## 訓練データの形 — 1枚で64問
+## 訓練データの形
 
 - 文章を **64文字**（`block_size`）ずつ切り出し、「1文字ずらし」を正解にする
 
@@ -35,7 +35,7 @@ stoi = {c: i for i, c in enumerate(chars)}
 
 data = torch.tensor([stoi[c] for c in text])
 n = int(len(data) * 0.9)
-train_data, val_data = data[:n], data[n:]    # 採点用の1割は隠しておく
+train_data, val_data = data[:n], data[n:]    # 最後の1割は検証用（学習に使わない）
 
 x = data[:8]                                  # 短い例で仕組みを見る
 y = data[1:9]
@@ -43,8 +43,8 @@ print("入力:", "".join(chars[i] for i in x))
 print("正解:", "".join(chars[i] for i in y))
 ```
 
-- 入力の各位置に「その次の文字」が正解として並ぶ
-- 因果マスクのおかげで、==64文字の1枚が「次を当てる問題」64問ぶん==になる — 前回のマスクはこのための仕込みだった
+- 入力の各位置の正解は、次の文字
+- 因果マスクがあるので、==64文字の入力1つから、次の文字の予測64個==を同時に学習できる
 
 
 ## ミニバッチを切り出す
@@ -61,11 +61,11 @@ xb, yb = get_batch(train_data)
 print(xb.shape, yb.shape)     # (32文, 64文字) が2組
 ```
 
-- ランダムな一部だけで1歩、の[ミニバッチ](embeddings.qmd#peek-minibatch){.peek}をここでも使う。1バッチ＝32×64＝**2,048問**
-- `torch.stack` は同じ形のテンソル（[tensor]{.en}）を**重ねて1段上の次元を作る**：64文字の棒32本 → (32, 64) の板
+- [ミニバッチ](embeddings.qmd#peek-minibatch){.peek}を使う（1バッチ＝32×64＝**2,048個**の予測）
+- `torch.stack`：同じ形のテンソル（[tensor]{.en}）を**重ねて次元を1つ増やす**（長さ64のベクトル32本 → (32, 64)）
 
 
-## 火入れ — 300回だけ回してみる {#peek-gpt-train}
+## 300回だけ訓練する {#peek-gpt-train}
 
 ```{python}
 #| echo: true
@@ -83,7 +83,7 @@ for it in range(1, 301):
     xb, yb = get_batch(train_data)
     opt.zero_grad()
     logits = model(xb)                                    # (32, 64, 3045)
-    loss = F.cross_entropy(logits.view(-1, len(chars)),   # 2,048問まとめて採点
+    loss = F.cross_entropy(logits.view(-1, len(chars)),   # 2,048個の予測の損失をまとめて計算
                            yb.view(-1))
     loss.backward()
     opt.step()
@@ -99,12 +99,12 @@ frozen = json.load(open("data/runs/frozen/gpt-training.json", encoding="utf-8"))
 print(frozen["frz-train"], end="")
 ```
 
-- [3拍子](bigram-neural.qmd#peek-3beat){.peek}の学習ループは**一字一句このまま** — モデルが GPT になっただけ
-- `view(-1, V)` は並べ直しだけ：(32, 64, 3045) の答案の束を「2,048行の答案リスト」にして交差エントロピーへ
-- 初期損失は約8.2（$=\ln 3045$、何も知らない状態の罰点）。そこから一気に転がり落ちる
+- [学習ループ](bigram-neural.qmd#peek-3beat){.peek}は**そのまま**で、モデルが GPT になっただけ
+- `view(-1, V)`：(32, 64, 3045) を (2048, 3045) に並べ直して、交差エントロピーに渡す
+- 初期の損失は約8.2（$=\ln 3045$、すべての文字が等確率のときの損失）で、そこから大きく下がる
 
 
-## 生成してみる — 300回時点の実力
+## 300回の時点で生成する
 
 ```{python}
 #| echo: true
@@ -114,7 +114,7 @@ print(frozen["frz-train"], end="")
 def generate(model, prompt, n):
     idx = torch.tensor([[stoi[c] for c in prompt]])
     for _ in range(n):
-        logits = model(idx[:, -64:])[:, -1, :]   # 見えるのは直近64文字まで
+        logits = model(idx[:, -64:])[:, -1, :]   # 入力は直近64文字まで
         probs = F.softmax(logits, dim=-1)
         idx = torch.cat([idx, torch.multinomial(probs, 1)], dim=1)
     return "".join(chars[i] for i in idx[0].tolist())
@@ -129,27 +129,27 @@ print(generate(model, "吾輩は", 80))
 print(frozen["frz-generate"], end="")
 ```
 
-- 自己回帰の生成ループは**バイグラムの回と同じ考え方**：出た文字を入力の尻に足して繰り返す
-- まだ怪しい。だがもう「日本語の音」はしはじめている — ここから先は回数の勝負
+- 生成はバイグラムと同じ自己回帰：選んだ文字を入力の末尾に足して繰り返す
+- まだ文にはならないが、日本語らしい音の並びになり始めている
 
 
-## 言葉を覚えていく定点観測
+## 訓練の途中で生成した文
 
-同じスクリプト（[train_neko.py](tools/refimpl/train_neko.py)）を回し続け、節目ごとに生成させた記録：
+同じスクリプト（[train_neko.py](tools/refimpl/train_neko.py)）で訓練を続け、途中で生成した文：
 
-::: {.callout-note title="0回（乱数のまま）"}
+::: {.callout-note title="0回（初期値のまま）"}
 寺吹瞳麼Q次軒融亡項多忙鴻武箝未肯美汚ヘ煙促喪襟欣銷京紫胎篤銅狎撮腹杭棄羊骨絞煉果物孤葵層幣穴姿他娘誦磯持……
 :::
 
-::: {.callout-note title="50回 — ひらがなと句読点を発見"}
+::: {.callout-note title="50回：ひらがなと句読点が出る"}
 だなり大ではて融んて多こょ武箝未そに汚。をるしずせ銷っの大が御や。ててて時す。な果物のとう幣てる今…い。持ののてあ師合面たでけっん……
 :::
 
-::: {.callout-note title="500回 — 言葉のかけらが出る"}
+::: {.callout-note title="500回：単語の一部が出る"}
 「なりゃでは、融んだ多忙いわんです。汚ヘを促しずせている大き御やり腹の男時はなさ。物を受けると云っている。第存に待し合面白いけに区物を食え」……
 :::
 
-::: {.callout-note title="2,000回 — 文の形になる"}
+::: {.callout-note title="2,000回：文の形になる"}
 果物を受けるところだと椽側のごとく眼を面白いかに区別らしておく。群鶴館なのみなんだ。それから感心みたら君の下へはもっとよい切って行きっと正おると間違える。吾輩は……
 :::
 
@@ -157,14 +157,13 @@ print(frozen["frz-generate"], end="")
 「なるほどは、融突然多忙ですよ。それじゃ、私しゃボイがメンチボーの御師匠さんが、果物を一層の通り今日に至るまで遠征を入れた時改急に一生懸命になって上げなければ……
 :::
 
-- 文字 → かな → 単語 → 文 — ==人間の子どもと同じ順番==で言葉を覚えていく
+- 生成文は==ばらばらの文字 → かな → 単語 → 文==の順に変わる
 
 
-## 質問：10,000回回すと何が起きる？
+## 10,000回訓練したときの損失
 
 ::: {.callout-important title="質問"}
-損失のグラフはどうなっていると思う？
-訓練データ（見た文章）と、隠しておいた1割（初見の文章）の**2本の線**を想像してから、めくる。
+訓練データと、学習に使わなかった1割（検証データ）の損失は、それぞれどう変わる？
 :::
 
 ::: {.fragment}
@@ -176,8 +175,8 @@ import pandas as pd
 
 log = pd.read_csv("data/runs/neko/loss_main.csv")
 fig, ax = plt.subplots(figsize=(7.5, 3.9))
-ax.plot(log["iter"], log["train_loss"], "o-", color="#5dade2", ms=3.5, label="train（見た文章）")
-ax.plot(log["iter"], log["val_loss"], "o-", color="#e74c3c", ms=3.5, label="val（初見の文章）")
+ax.plot(log["iter"], log["train_loss"], "o-", color="#5dade2", ms=3.5, label="train（訓練データ）")
+ax.plot(log["iter"], log["val_loss"], "o-", color="#e74c3c", ms=3.5, label="val（検証データ）")
 ax.axvline(2500, color="gray", ls="--", lw=1)
 ax.annotate("val の底", xy=(2500, 3.6), xytext=(4200, 4.6),
             arrowprops=dict(arrowstyle="->", color="#555"))
@@ -190,27 +189,27 @@ plt.show()
 :::
 
 ::: {.fragment}
-- **val は途中で底を打ち、その後は悪化** — train だけが下がり続ける
-- 32万字を10,000回で**約64周**も読んだ（$10000 \times 2048 \div 321139$）— 同じ本の読みすぎ
+- **val は途中から上がる**（train は下がり続ける）
+- 10,000回で32万字を**約64周**した（$10000 \times 2048 \div 321139$）
 :::
 
 
-## 過学習、最終決戦 {#peek-earlystop}
+## 早期終了（[Early Stopping]{.en}） {#peek-earlystop}
 
-- 地名MLPの回とまったく同じ形（[過学習](mlp-lm.qmd#peek-overfit){.peek}）が、GPT でも出た — ==モデルが変わっても病気は同じ==
-- 訓練文の細かい癖に最適化が進み、**初見の文章への実力はむしろ落ちていく**
-- 対策も同じ発想
-   - **早期終了**（[early stopping]{.en}）：val が底を打ったところで止めて、その時点の重みを使う
+- 地名の MLP と同じ[過学習](mlp-lm.qmd#peek-overfit){.peek}が、GPT でも起きた
+- 訓練データの細かい特徴に合わせるほど、**検証データでの損失は上がる**
+- **早期終了**（[early stopping]{.en}）：val の損失が最小になったところの重みを使う
 
 ::: {.callout-note}
-本物の LLM はこの逆で「同じ文章を何周もしない」規模のデータを使う —
-データの量で過学習をねじ伏せている（この話は「ChatGPTまでの距離」の回で）。
+- 実際の LLM は、同じ文章を何周もしないほど大量のデータで訓練する
+- データの量で過学習を防いでいる（「ChatGPT との違い」の回で扱う）
 :::
 
 
 ## 訓練済みの重みを読み込む
 
-- 訓練は途中の重みを保存できる — この保存ファイルが**チェックポイント**（[checkpoint]{.en}）。val の底で保存した配布用を用意した
+- **チェックポイント**（[checkpoint]{.en}）：訓練の途中で保存した重みのファイル
+- val の損失が最小に近いところで保存したものを用意した
 - [ckpt_best.pt](data/runs/neko/ckpt_best.pt)（3.4MB）をダウンロードして `data/runs/neko/` に置く
 
 ```{python}
@@ -222,7 +221,7 @@ from gpt import GPT
 
 blob = torch.load("data/runs/neko/ckpt_best.pt", weights_only=True)
 model = GPT(vocab_size=len(blob["vocab"]), **blob["cfg"])
-model.load_state_dict(blob["state_dict"])    # 82万個の数を一括で流し込む
+model.load_state_dict(blob["state_dict"])    # 82万個のパラメータを読み込む
 model.eval()
 
 chars = blob["vocab"]
@@ -246,13 +245,13 @@ chars = blob["vocab"]
 stoi = {c: i for i, c in enumerate(chars)}
 ```
 
-- 同じ `train_neko.py` を3,500回回しただけの重み。**魔法の材料はゼロ**
+- 同じ `train_neko.py` で3,500回訓練した重み
 
 
 ## 訓練後の attention weight
 
-- 「束ねて、考える」の回の宿題を回収する — あのとき==どのヘッドがどんな「係」（見る場所の分業）になるかは学習まかせ==と約束した
-- 訓練済みモデルに冒頭の一文を読ませ、層×ヘッドの**attention weight**（Q・K・V の回で作った「誰が誰を見るか」の表）を取り出して眺める
+- [Multi-Head Attention](multihead-ffn.qmd#peek-multihead){.peek}では、==各ヘッドがどこを見るかは学習で決まる==としていた
+- 訓練済みモデルに冒頭の一文を入力し、各層・各ヘッドの **attention weight** を取り出して見る
 
 ```{python}
 #| echo: false
@@ -278,8 +277,14 @@ plt.tight_layout()
 plt.show()
 ```
 
-- **左（head 1）は副対角線1本**：どの文字も==直前の1文字だけ==をほぼ独占的に見る係 — バイグラムの再発明
-- **右（head 3）は遠くまで広く薄く**見る係 — 同じ式・同じデータから、正反対の分業が勝手に育った
+::: {.callout-note title="結果"}
+- **左（head 1）は対角線のすぐ下の1本**：どの文字も==直前の1文字==をほぼ100%見る（バイグラムと同じ入力）
+- **右（head 3）は遠くまで広く薄く**見る
+:::
+
+::: {.takeaway}
+同じ式と同じデータから、ヘッドごとに違う役割が学習された
+:::
 
 
 ## 「名前はまだ」の attention weight
@@ -298,11 +303,14 @@ plt.tight_layout()
 plt.show()
 ```
 
-- 「…名前はまだ→（？）」を予測する瞬間（「だ」の行）、この係の重みは==「は」と「名」に集まる==
-- 注目という発想の回の手計算（「まだ」が「名前」を重く見る）が、**実物の中で本当に起きている**
+::: {.callout-note title="結果"}
+- 「…名前はまだ→（？）」を予測する位置（「だ」の行）で、このヘッドの重みは==「は」と「名」に集まる==
+:::
+
+- [手計算](attention-intuition.qmd#peek-attn-calc){.peek}で考えた「まだ」が「名前」を重く見る動きが、**訓練済みモデルでも起きている**
 
 
-## 14文字前のカッコを見る係
+## 14文字前のカッコを見るヘッド
 
 ```{python}
 #| echo: false
@@ -318,19 +326,25 @@ ax.set_xticks(range(T2)); ax.set_yticks(range(T2))
 ax.set_xticklabels(list(probe2), fontsize=6.5)
 ax.set_yticklabels(list(probe2), fontsize=6.5)
 ax.set_xlabel("見られる側"); ax.set_ylabel("見る側")
-ax.set_title("layer 1 head 2 — 会話文を読ませたとき", fontsize=11)
+ax.set_title("layer 1 head 2（会話文を入力）", fontsize=11)
 plt.tight_layout()
 plt.show()
 ```
 
-- 「「」と「と」の列に**縦の縞** — カッコ・引用の構造を追いかける係
-- 「」」の位置からは、==14文字前の「「」==にも重みが付く。「、」からは12文字前の「と」を強く見る
-- ==窓では届かない距離を、位置ではなく内容で見ている== — 固定の窓を捨てて手に入れたものが、ここに写っている
+::: {.callout-note title="結果"}
+- 「「」と「と」の列に**縦の縞**がある（カッコと引用を見るヘッド）
+- 「」」の位置から、==14文字前の「「」==にも重みが付く
+- 「、」から、12文字前の「と」を重く見る
+:::
+
+::: {.takeaway}
+窓では届かない距離の文字を、位置ではなく内容で見ている
+:::
 
 
 ## BertViz で attention weight を見る
 
-- 静止画は1枚ずつしか見られない。**BertViz** というライブラリなら、トークンをなぞって全ヘッドの attention weight を対話的に眺められる（下の埋め込みで今すぐ試せる）
+- **BertViz**：全ヘッドの attention weight を、トークンにカーソルを当てて対話的に見られるライブラリ（下の埋め込みで試せる）
 
 <iframe src="data/runs/neko/attn_view.html" width="100%" height="430" style="border: 1px solid #ccc; border-radius: 6px; background: white;"></iframe>
 
@@ -376,60 +390,55 @@ open("attn_view.html", "w", encoding="utf-8").write(
 print("attn_view.html をブラウザで開く")
 ```
 
-- 好きな文（語彙にある文字だけ）に差し替えて、==お気に入りのヘッドを1つ見つけて「係の名前」を付ける== — 隣の人と見つけた係を交換
-- 線の濃さ＝attention weight。左の列でレイヤを切り替えられる
+- 好きな文（語彙にある文字だけ）に差し替え、==ヘッドを1つ選んで、どこを見ているかを一言で書く==（隣の人と見せ合う）
+- 線の濃さが attention weight（左の列で層を切り替えられる）
 
 ::: {.callout-note}
 表示には d3.js などを CDN から読むためネット接続が要る。`pip install bertviz` は初回のみ。
 :::
 
 
-## 全部品を一望する — 自作GPTエクスプローラ {.badge-practice}
+## 全部品の値を見る（GPT エクスプローラ） {.badge-practice}
 
-attention weight だけでなく、**全部品の中身**を見られる。埋め込みから次の1文字の予想まで、ぜんぶ訓練済みの実物の数値。
+attention weight だけでなく、**全部品の出力**を見られる（埋め込みから次の1文字の予測まで、すべて訓練済みモデルの値）。
 
 <iframe src="explorer/index.html#view=predict&token=0" width="100%" height="560" loading="lazy" style="border: 1px solid #ccc; border-radius: 6px; background: white;"></iframe>
 
-0. いま開いているのは「吾」だけ読んだ位置の予想 — 1位の文字と確率を読む（ことばの地図の回の「吾→輩」がここでも生きているか？）
-1. 文字を順にクリックして、予想が文脈で変わっていく様子を歩く
-2. 途中の部品（LayerNorm・FFN・残差）も開いて、ヒートマップの模様の移り変わりを眺める
-3. 隣の人に、好きな部品を1つ選んで「この箱は◯◯をしている」と30秒で説明
+0. 最初に開いているのは「吾」の位置の予測。1位の文字と確率を書く（埋め込みの回の「吾」の次は90%が「輩」と比べる）
+1. 文字を順にクリックし、予測が文脈でどう変わるかを見る
+2. 途中の部品（LayerNorm・FFN・残差）も開き、ヒートマップを見る
+3. 部品を1つ選び、その部品が何をしているかを隣の人に説明する
 
 [エクスプローラを別タブで開く](explorer/index.html#view=predict&token=0){target="_blank"}
 
 
-## **Tweak** 火加減を変える {.badge-practice}
+## **Tweak** 訓練の設定を変える {.badge-practice}
 
 - [300回訓練のコード](#peek-gpt-train){.peek} を書き換えて、生成まで続けて実行
 
 ::: {.tweak}
 | 変えること | 何が起きるか |
 |--|--|
-| `range(1, 301)` → `range(1, 1001)` | 3倍待つと生成文はどれだけ変わる？（時間も測ってみる） |
-| `batch_size=32` → `8` | 1回が速くなる代わりに、Loss の下がり方はどうなる？ |
-| `generate(model, "猫は", 80)` | 書き出しを変える。語彙にある文字なら何でも使える |
+| `range(1, 301)` → `range(1, 1001)` | 生成文はどれだけ変わる？（時間も測る） |
+| `batch_size=32` → `8` | 1回の更新は速くなる。損失の下がり方はどうなる？ |
+| `generate(model, "猫は", 80)` | 書き出しを変える（語彙にある文字なら何でもよい） |
 :::
 
-::: {.callout-tip title="ここで観察"}
-- 訓練を伸ばすほど良くなるのは（このサイズとデータでは）**val の底まで**。「長く回す＝偉い」ではないことをグラフが示している
+::: {.callout-tip title="結果"}
+- 訓練を長くして良くなるのは、（このモデルとデータでは）**val の損失が最小になるまで**
 :::
 
 
 ## まとめ
 
-- 訓練データ＝「64文字の窓」と「1文字ずらしの正解」。マスクのおかげで1枚が64問になる
-- 学習ループは3拍子のまま。損失は 8.2（無知）から下がり、val はやがて底を打つ
-- 生成の定点観測：文字 → かな → 単語 → 文 の順に覚えていく
-- **過学習は GPT でも起きる**。val を見張り、底の重みを使う（早期終了）
-- 訓練後の attention weight は**係に分かれていた**：直前の1文字係・広く見る係・カッコ係 — マルチヘッドの分業は本物だった
+- 訓練データ：64文字の入力と、1文字ずらした正解（因果マスクで64個の予測を同時に学習する）
+- 学習ループは同じで、損失は 8.2 から下がり、val はやがて上がり始める
+- 訓練の途中の生成文：ばらばらの文字 → かな → 単語 → 文
+- **過学習は GPT でも起きる**（val の損失が最小のときの重みを使う：早期終了）
+- 訓練後の attention weight は、**ヘッドごとに役割が分かれていた**（直前の1文字、広い範囲、カッコ）
 
 ::: {.small}
-**現在の設計図**　訓練窓 → GPT → 損失 → ==backprop・更新・checkpoint==
-:::
-
-::: {.callout-note title="次回予告"}
-訓練済みモデルを手に入れた。次回は**生成の設定**（temperature・top-k）を変えて、
-「無難な文」と「壊れた文」のあいだを自由に行き来する。
+**ここまでのモデル**　64文字の入力 → GPT → 損失 → ==backprop・更新・チェックポイント==
 :::
 
 
@@ -437,7 +446,7 @@ attention weight だけでなく、**全部品の中身**を見られる。埋�
 
 以下の問題を**Pythonコード**で解け。
 
-### 問題1：何周読んだか
+### 問題1：コーパスを何周したか
 
 バッチ32本×64文字で10,000回更新したとき、モデルが処理した総文字数を計算し、『吾輩は猫である』（321,139字）の**何周ぶん**にあたるか求めよ。500回・3,500回ならそれぞれ何周か。
 
@@ -471,5 +480,7 @@ name, p = max(blob["state_dict"].items(), key=lambda kv: kv[1].numel())
 print("最大のパラメータ:", name, tuple(p.shape))
 ```
 
-- 問題1：3,500回の時点でもう同じ本を何周も読んでいる。データより回数が多い訓練は、いつか暗記に向かう
-- 問題2：最大は文字の埋め込み表 —実は出口の語彙スコアの行列も同じ大きさで同率1位。大語彙のコストがここでも主役
+- 問題1：3,500回の時点で、同じ文章を20周以上している
+  - 同じデータを何周もすると過学習が起きやすい
+- 問題2：最大は文字の埋め込みの表（語彙スコアの行列も同じ大きさ）
+  - 語彙が大きいので、語彙に関わる行列が最も大きい

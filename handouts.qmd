@@ -10,36 +10,36 @@
 
 ### 導入 {.sec .cat1}
 ::: {.grid .cat1 .dl}
-- [ことばを当てる機械](pdf/lm-introduction.pdf){target="_blank"}
+- [言語モデル](pdf/lm-introduction.pdf){target="_blank"}
 :::
 
-### 架空の地名メーカーを育てる {.sec .cat2}
+### 言語モデルの基礎 {.sec .cat2}
 ::: {.grid .cat2 .dl}
-- [文字を数にする](pdf/tokenization.pdf){target="_blank"}
-- [数えるだけの言語モデル](pdf/bigram-counting.pdf){target="_blank"}
-- [学習で当てる](pdf/bigram-neural.pdf){target="_blank"}
-- [ことばの地図](pdf/embeddings.pdf){target="_blank"}
-- [窓を広げる](pdf/mlp-lm.pdf){target="_blank"}
+- [トークン化](pdf/tokenization.pdf){target="_blank"}
+- [バイグラム](pdf/bigram-counting.pdf){target="_blank"}
+- [ニューラル・バイグラム](pdf/bigram-neural.pdf){target="_blank"}
+- [埋め込み](pdf/embeddings.pdf){target="_blank"}
+- [MLP 言語モデル](pdf/mlp-lm.pdf){target="_blank"}
 :::
 
 ### Attention と GPT {.sec .cat3}
 ::: {.grid .cat3 .dl}
-- [注目という発想](pdf/attention-intuition.pdf){target="_blank"}
-- [Q・K・V](pdf/attention-qkv.pdf){target="_blank"}
-- [順序とカンニング](pdf/position-mask.pdf){target="_blank"}
-- [束ねて、考える](pdf/multihead-ffn.pdf){target="_blank"}
-- [深く積む](pdf/transformer-block.pdf){target="_blank"}
-- [小さなGPTを訓練する](pdf/gpt-training.pdf){target="_blank"}
-- [生成を操る](pdf/sampling.pdf){target="_blank"}
-- [ChatGPT までの距離](pdf/to-chatgpt.pdf){target="_blank"}
-- [最終プロジェクト：推し文豪ボット](pdf/bungo-project.pdf){target="_blank"}
+- [Attention](pdf/attention-intuition.pdf){target="_blank"}
+- [Self-Attention](pdf/attention-qkv.pdf){target="_blank"}
+- [位置埋め込みと因果マスク](pdf/position-mask.pdf){target="_blank"}
+- [Multi-Head Attention と FFN](pdf/multihead-ffn.pdf){target="_blank"}
+- [Transformer ブロック](pdf/transformer-block.pdf){target="_blank"}
+- [GPT の訓練](pdf/gpt-training.pdf){target="_blank"}
+- [サンプリング](pdf/sampling.pdf){target="_blank"}
+- [ChatGPT との違い](pdf/to-chatgpt.pdf){target="_blank"}
+- [最終プロジェクト：作家の文体で書く GPT](pdf/bungo-project.pdf){target="_blank"}
 :::
 
 ### 参考資料 [回数外]{.sub} {.sec}
 ::: {.grid .app .dl}
-- [BPEトークナイザを自作する](pdf/bpe-appendix.pdf){target="_blank"}
-- [RNN小史 — 記憶を手渡す機械](pdf/rnn-history-appendix.pdf){target="_blank"}
-- [スケーリング則の直感](pdf/scaling-appendix.pdf){target="_blank"}
+- [BPE トークナイザ](pdf/bpe-appendix.pdf){target="_blank"}
+- [RNN と LSTM](pdf/rnn-history-appendix.pdf){target="_blank"}
+- [スケーリング則](pdf/scaling-appendix.pdf){target="_blank"}
 :::
 
 ::::

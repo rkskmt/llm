@@ -1,25 +1,26 @@
 ---
-title: "束ねて、考える"
-subtitle: "マルチヘッドと FFN — attention weight を複数組に、集めた情報に考える場所を"
+title: "Multi-Head Attention と FFN"
+subtitle: "ヘッドを並べ、位置ごとの変換を加える"
 ---
 
-## 前回の振り返り
+## ここまで
 
-- 言語モデル用のヘッドが完成した：位置埋め込み＋因果マスク付きの `Head`
-- でも、このヘッド1本ではまだ GPT は組めない。足りないものが2つある
+- 言語モデル用のヘッド：位置埋め込みと因果マスクを入れた `Head`
+- GPT を組むには、部品がまだ2つ足りない
 
 ::: {.callout-important title="質問"}
-「」の対応を見ることと、直前の文字を見ること — ヘッド1本の attention weight（1枚の表）で**両方いっぺんに**できるか？
+「」の対応を見ることと、直前の文字を見ること。ヘッド1本の attention weight（1枚の表）で、**両方を同時に**できるか？
 :::
 
 ::: {.fragment}
-- できない。1枚の表は重みの配分を**1通り**しか持てない — 今日の部品1つ目は==ヘッドを複数並べること==
+- できない（1枚の表が持てる重みの配分は**1通り**）
+- 1つ目の部品：==ヘッドを複数並べる==
 :::
 
 
-## 32文まとめて — バッチの軸
+## バッチの軸
 
-- ミニバッチで学習するので、今日から入力は==複数の文をまとめた3次元==：（バッチ, 文字数, 次元）
+- ミニバッチで学習するので、この回から入力は==複数の文をまとめた3次元の配列==：（バッチ, 文字数, 次元）
 
 ```{python}
 #| echo: true
@@ -29,8 +30,9 @@ x = torch.randn(32, 5, 8)              # 32文・5文字・8次元
 print(x.transpose(-2, -1).shape)       # 後ろ2軸だけ入れ替わる
 ```
 
-- 部品側の変更は1点だけ：転置を `k.T` でなく `k.transpose(-2, -1)`（**最後の2軸**だけ入れ替え）と書く
-- 行列積 `@` も後ろ2軸で走り、バッチの軸は素通し — ==32文ぶんの attention weight が一度に32枚==できる
+- ヘッドの変更：転置を `k.T` ではなく `k.transpose(-2, -1)`（**最後の2軸**だけ入れ替え）と書く
+- 行列積 `@` も最後の2軸で計算され、バッチの軸はそのまま残る
+  - ==32文ぶんの attention weight を一度に計算できる==
 
 
 ## ヘッドをバッチ対応にする
@@ -63,14 +65,14 @@ head = Head(n_embd=96, head_size=24, block_size=64)
 print(head(torch.randn(2, 10, 96)).shape)
 ```
 
-- 前回のクラスと違うのは `B, T, C = x.shape` と `transpose(-2, -1)` の**2行だけ**。仕組みは同じ
+- 位置埋め込みと因果マスクの回の `Head` と違うのは、`B, T, C = x.shape` と `transpose(-2, -1)` の**2行**
 
 
 ## ヘッド1本の attention weight では足りない
 
-- ヘッド1本＝attention weight の表1枚。でも読むときに見る場所は1種類ではない
-  - 「直前の文字」「文の主語」「開きカッコ」……
-- 解決は力技：==同じ仕組みを並列に何本も走らせて、結果を横につなぐ==
+- ヘッド1本が持つ attention weight は表1枚分
+- 読むときに見る場所は1種類ではない（直前の文字、文の主語、開きカッコ……）
+- 対処：==同じ計算のヘッドを並列に複数動かし、結果を横につなぐ==
 
 ```{.d2 sketch="true" width="75%"}
 direction: right
@@ -86,7 +88,8 @@ X -> H3 -> C
 C -> P
 ```
 
-- どのヘッドがどんな係になるかは決め打ちしない — ==学習が勝手に分業を育てる==（訓練回に訓練済みモデルの重みで確かめる）
+- 各ヘッドがどこを見るかは決めない
+  - ==役割の分担は学習で決まる==（GPT の訓練の回に、訓練済みモデルで確かめる）
 
 
 ## Multi-Head Attention {#peek-multihead}
@@ -96,7 +99,7 @@ C -> P
 class MultiHead(nn.Module):
     def __init__(self, n_embd, n_head, block_size):
         super().__init__()
-        head_size = n_embd // n_head          # 幅を等分して合計は元どおり
+        head_size = n_embd // n_head          # 幅を等分する（合計は元の幅）
         self.heads = nn.ModuleList(
             Head(n_embd, head_size, block_size) for _ in range(n_head))
         self.proj = nn.Linear(n_embd, n_embd)  # つないだ結果を混ぜ直す
@@ -110,10 +113,10 @@ x = torch.randn(2, 8, 96)
 print(mh(x).shape)                             # 入口と同じ (2, 8, 96)
 ```
 
-- **multi-head attention**。新しい数学はゼロ — `cat` して `Linear` 1枚
+- **multi-head attention**：ヘッドの出力を `cat` でつなぎ、`Linear` を通す
 
 
-## 幅の会計 — 等分して、つないで、元通り
+## ヘッドの幅
 
 ```{.d2 sketch="true" width="88%"}
 direction: right
@@ -131,32 +134,35 @@ X -> H3 -> C
 C -> P
 ```
 
-- `head_size = n_embd ÷ n_head` ＝ 96 ÷ 4 ＝ **24**。幅を等分するから、つなぐと==元の幅に戻る==
-- ヘッドを増やしても総コストはほぼ一定 — 増えるのは**attention weight の組数**、減るのは**1ヘッドあたりの幅**（`head_size`）
-- 割り切れない頭数（96÷5）だと帳尻が合わずに壊れる — あとの Tweak で実際に壊してみる
+- `head_size = n_embd ÷ n_head` ＝ 96 ÷ 4 ＝ **24**
+  - 幅を等分するので、つなぐと==元の幅に戻る==
+- ヘッドを増やしても、計算量はほぼ同じ
+  - 増えるのは**attention weight の組数**、減るのは**1ヘッドあたりの幅**（`head_size`）
+- 割り切れないヘッド数（96÷5）では幅が合わない（Tweak で試す）
 
 
 ## 訓練済みモデルの4ヘッド {.badge-practice}
 
-訓練済みの完成品（最終回までに組む自作GPT）で、1つのブロックの4ヘッドを並べて見る。
+訓練済みの GPT（この講義の最後に作るモデル）の、1つのブロックの4ヘッドを並べて見る。
 
 <iframe src="explorer/index.html#view=heads&layer=0&preset=1" width="100%" height="560" loading="lazy" style="border: 1px solid #ccc; border-radius: 6px; background: white;"></iframe>
 
 0. 上の文字をクリックして、**4色の弧**（ヘッドごとの attention weight）が別々の場所へ向かう文字を探す
-1. 4枚の attention weight それぞれに**係の名前**を付ける（例：「◯◯を見る係」）
-2. プリセットをもう1つの文に切り替えて、係の分担が変わらないことを確認
+1. 4枚の attention weight それぞれについて、**どこを見ているか**を一言で書く（例：「直前の文字を見る」）
+2. プリセットをもう1つの文に切り替え、各ヘッドの見る場所が同じかどうかを書く
 
 ::: {.callout-note}
-どの係になるかは誰も指示していない — 損失を下げる過程で、4本が勝手に分業した。
+各ヘッドの役割は指定していない（損失を下げる学習の過程で、役割が分かれた）
 :::
 
 [エクスプローラを別タブで開く](explorer/index.html#view=heads&layer=0&preset=1){target="_blank"}
 
 
-## 集めたら、考える — FFN
+## FFN（[Feed-Forward Network]{.en}）
 
-- attention は他の文字から情報を**集める**部品。集めた情報を**加工する**場所がまだない
-- 各位置ごとに、小さな2層ネット（線形 → ReLU → 線形）を通す
+- attention は、ほかの文字から情報を**集める**部品
+  - 集めた情報を**変換する**部品がまだない
+- **FFN**（[feed-forward network]{.en}）：各位置のベクトルに、2層の MLP（線形 → ReLU → 線形）を通す
 
 ```{python}
 #| echo: true
@@ -164,9 +170,9 @@ class FeedForward(nn.Module):
     def __init__(self, n_embd):
         super().__init__()
         self.net = nn.Sequential(
-            nn.Linear(n_embd, 4 * n_embd),   # いったん4倍に広げて
-            nn.ReLU(),                       # 折って
-            nn.Linear(4 * n_embd, n_embd))   # 戻す
+            nn.Linear(n_embd, 4 * n_embd),   # 4倍の幅に広げる
+            nn.ReLU(),
+            nn.Linear(4 * n_embd, n_embd))   # 元の幅に戻す
 
     def forward(self, x):
         return self.net(x)
@@ -176,60 +182,63 @@ class FeedForward(nn.Module):
 direction: right
 A: "1文字ぶん\n(96次元)" { style.fill: "#e1f5ff" }
 L1: "広げる\nLinear 96→384" { style.fill: "#fff4e1" }
-R: "ReLU\n(負を折る)" { shape: hexagon; style.fill: "#fdebd0" }
+R: "ReLU" { shape: hexagon; style.fill: "#fdebd0" }
 L2: "戻す\nLinear 384→96" { style.fill: "#f5b7b1" }
-B: "考えた結果\n(96次元)" { style.fill: "#d5f5e3" }
+B: "変換した結果\n(96次元)" { style.fill: "#d5f5e3" }
 A -> L1 -> R -> L2 -> B
 ```
 
-- attention＝**会議で情報を集める**、FFN＝**自分の席に戻って考える**。この交互が Transformer のリズム
-- FFN は位置ごとに独立（隣を見ない）— 見る仕事は attention に任せてある
+- attention は**位置どうしで情報を集め**、FFN は**位置ごとに変換する**
+  - Transformer は、この2つを交互に重ねる
+- FFN は位置ごとに独立に計算する（ほかの位置は見ない）
 
 
-## なぜ、いったん4倍に広げるのか
+## 中間の幅を4倍にする理由
 
-- FFN の中身は 96 → **384** → 96。広げて、折って、戻す
-- 折り紙の勘定（窓を広げるの回でやった折れ線細工）：ReLU の折り目は==中間の幅のぶんだけ==作れる — 1位置あたり**384本**
-- 入口と同じ幅のままだと折り目96本 — 「考える広間」は入口より広く取るのが定石で、**4倍は GPT の定番**（GPT-2 も GPT-3 も 4×）
+- FFN の幅は 96 → **384** → 96
+- [ReLU の折り目](mlp-lm.qmd#peek-mlp){.peek}は==中間の幅の数==だけできる（1位置あたり**384個**）
+- 中間も入口と同じ幅なら、折り目は96個
+- 中間の幅は入口より広くするのが一般的で、GPT では**4倍**（GPT-2 も GPT-3 も4倍）
 
-::: {.callout-note}
-FFN はパラメータの大食らいでもある：$96 \times 384 \times 2 \approx 74{,}000$ 個/ブロック — multi-head attention（約37,000個）の**2倍**。
-Transformer の「考える」は、見た目より物量で支えられている。
+::: {.callout-note title="パラメータの数"}
+- FFN：$96 \times 384 \times 2 \approx 74{,}000$ 個/ブロック
+- multi-head attention（約37,000個）の**2倍**
 :::
 
 
-## **Tweak** 頭数で遊ぶ {.badge-practice}
+## **Tweak** ヘッドの数を変える {.badge-practice}
 
-- [マルチヘッドのコード](#peek-multihead){.peek} を書き換えて実行（訓練はしないので一瞬）
+- [multi-head attention のコード](#peek-multihead){.peek}を書き換えて実行（訓練はしないので、すぐ終わる）
 
 ::: {.tweak}
 | 変えること | 何が起きるか |
 |--|--|
-| `n_head=4` → `2` や `8` | head_size はいくつになる？ 出力の形が変わらないことを確認 |
-| `n_head=4` → `5` | エラーで止まる。メッセージを読んで原因を言語化 |
+| `n_head=4` → `2` や `8` | head_size はいくつになる？出力の形は変わる？ |
+| `n_head=4` → `5` | エラーになる。メッセージから原因を1行で書け |
 | `self.proj(...)` → `torch.cat(...)` をそのまま返す | 形は同じ。では `proj` は何のためにある？ |
 :::
 
-::: {.callout-tip title="ここで観察"}
-- `n_head=5` は `16x95 と 96x96 は掛けられない` と怒られる — head_size = 96÷5 = 19（切り捨て）で、5本つないでも幅95にしかならないから。**n_embd は n_head で割り切れる値にする**のが約束
-- `proj` を外しても形は通る。だが cat 直後は「ヘッド4本の答えが並んでいるだけ」— ==ヘッドをまたいで混ぜ直す==のが `proj` の仕事
+::: {.callout-tip title="結果"}
+- `n_head=5` では「16x95 と 96x96 は掛けられない」というエラーになる
+  - head_size = 96÷5 = 19（切り捨て）なので、5本つないでも幅は95
+  - **n_embd は n_head で割り切れる値にする**
+- `proj` を外しても形は同じ
+  - cat の直後は、4本のヘッドの出力が並んでいるだけ
+  - `proj` は==ヘッドの出力どうしを混ぜる==
 :::
 
 
 ## まとめ
 
-- 入力にバッチの軸が付いた：（バッチ, 文字数, 次元）。部品の変更は `transpose(-2, -1)` だけ
-- **マルチヘッド**＝ヘッドを並列に走らせて `cat` → `Linear`。attention weight が複数組になり、係の分業は学習が育てる
-- **FFN**＝集めた情報を位置ごとに考える2層ネット。「会議」と「自習」の交互
-- どちらも==入口と出口が同じ形== — 次はこれを積み重ねる番
+- 入力にバッチの軸が付く：（バッチ, 文字数, 次元）
+  - ヘッドの変更は `transpose(-2, -1)` だけ
+- **multi-head attention**：ヘッドを並列に計算して `cat` → `Linear`
+  - attention weight が複数組になり、役割の分担は学習で決まる
+- **FFN**：集めた情報を位置ごとに変換する2層の MLP
+- どちらも==入力と出力の形が同じ==
 
 ::: {.small}
-**現在の設計図**　文字＋位置 → ==multi-head attention → FFN== → 同じ形のベクトル
-:::
-
-::: {.callout-note title="次回予告"}
-部品はそろった。だが素朴に8段積むと、**勾配が入口に届かず消える**。
-深く積むための保険2つを付けて、GPT の全身を組み上げる。
+**ここまでのモデル**　文字＋位置 → ==multi-head attention → FFN== → 同じ形のベクトル
 :::
 
 
@@ -237,7 +246,7 @@ Transformer の「考える」は、見た目より物量で支えられてい�
 
 以下の問題を**Pythonコード**で解け。
 
-### 問題1：形を追いかける
+### 問題1：テンソルの形
 
 `MultiHead(n_embd=96, n_head=4, block_size=64)` に `torch.randn(2, 10, 96)` を入れたとき、次の形を**先に紙で予想してから**検算せよ。
 
@@ -247,13 +256,13 @@ Transformer の「考える」は、見た目より物量で支えられてい�
 
 `forward` に `print` を差し込んで確認すること。
 
-### 問題2：パラメータの勘定
+### 問題2：パラメータの数
 
 `MultiHead(n_embd=96, n_head=4, block_size=64)` の**パラメータ総数を計算**してから、`sum(p.numel() for p in mh.parameters())` と一致させよ。
 
 1. ヘッド1本：`query`・`key`・`value`（各 96×24、バイアスなし）
 2. ヘッド4本ぶんに `proj`（96×96＋バイアス96）を足す
-3. 合計をコードと突き合わせ（ズレたらどの部品を数え忘れたか探す）
+3. 合計をコードの結果と比べる（ずれたら、数え忘れた部品を探す）
 
 
 ## 解答例
@@ -278,4 +287,4 @@ print("手計算:", total)
 print("実測  :", sum(p.numel() for p in mh2.parameters()))
 ```
 
-- ヘッド4本で27,648個、`proj` が9,312個 — マルチヘッドのパラメータは意外と少ない（GPT 全体の中では脇役）
+- ヘッド4本で27,648個、`proj` が9,312個（GPT 全体の中では少ない）

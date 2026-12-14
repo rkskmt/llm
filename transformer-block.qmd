@@ -1,31 +1,33 @@
 ---
-title: "深く積む"
-subtitle: "残差と LayerNorm — 勾配を守って、GPT の全身を組む"
+title: "Transformer ブロック"
+subtitle: "残差接続と LayerNorm で GPT を組む"
 ---
 
-## 前回の振り返り
+## ここまで
 
-- **multi-head attention**（会議で集める）と **FFN**（席に戻って考える）ができた
-- どちらも==入口と出口が同じ形== — 理屈の上では、いくらでも積み重ねられる
+- **multi-head attention**（位置どうしで情報を集める）と **FFN**（位置ごとに変換する）
+- どちらも==入力と出力の形が同じ==なので、何段でも重ねられる
 
 ::: {.callout-important title="質問"}
-同じ形だから8段でも96段でも積める。では素朴に積めば、積んだぶんだけ賢くなる？
+同じ形なので、8段でも96段でも重ねられる。そのまま重ねれば、段数に応じて性能は上がるか？
 :::
 
 ::: {.fragment}
-- ならない。深さには税金が2つ：==勾配が入口まで届かない==／==途中のベクトルの大きさが暴れる==
-- 今日はこの2つに保険をかけてから、GPT の全身を組む
+- 上がらない。深くすると問題が2つ起きる
+  - ==勾配が入力側の層まで届かない==
+  - ==途中のベクトルの大きさがばらつく==
+- この回は、2つの対策を入れて GPT 全体を組む
 :::
 
 
-## 前回の部品を持ってくる
+## これまでの部品
 
-- 今日のコードは前回の `Head`・`MultiHead`・`FeedForward` の続き。自分のファイルの続きに書くか、下をコピーして先頭に置く
+- この回のコードは `Head`・`MultiHead`・`FeedForward` の続き（自分のファイルの続きに書くか、下をコピーして先頭に置く）
 
 ```{python}
 #| echo: true
 #| code-fold: true
-#| code-summary: "前回の部品（Head / MultiHead / FeedForward）"
+#| code-summary: "これまでの部品（Head / MultiHead / FeedForward）"
 import math
 import torch
 import torch.nn as nn
@@ -69,29 +71,30 @@ class FeedForward(nn.Module):
 ```
 
 
-## バックプロパゲーションを30秒で {#peek-backprop}
+## 勾配消失（[Vanishing Gradient]{.en}） {#peek-backprop}
 
-- 学習に必要なのは「各パラメータを動かすと損失がどう動くか」＝**勾配**。`loss.backward()` が自動で出してくれるやつ
-- 深いネットは変換の連なり。==勾配は、通り道にある傾きの掛け算==で入口まで運ばれる（連鎖律 [chain rule]{.en}）
+- **勾配**：各パラメータを動かすと損失がどう変わるか（`loss.backward()` が計算する）
+- 深いネットワークは変換の連なりで、==入力側の勾配は、途中の各部品の傾きの積==になる（連鎖律、[chain rule]{.en}）
 
 $$
-\text{入口に届く勾配} = (\text{部品Cの傾き}) \times (\text{部品Bの傾き}) \times (\text{部品Aの傾き})
+\text{入力側の勾配} = (\text{部品Cの傾き}) \times (\text{部品Bの傾き}) \times (\text{部品Aの傾き})
 $$
 
 - 例：どの部品も傾きが 0.5 なら、3段で $0.5^3 = 0.125$、**10段で $0.5^{10} \approx 0.001$**
-- ==1より小さい傾きが続くだけで、入口の勾配は千分の1に痩せる== — **勾配消失**。深いネットの持病
+- **勾配消失**（[vanishing gradient]{.en}）：1より小さい傾きが続き、==入力側の層の勾配が小さくなりすぎて==学習が進まないこと
 
 
-## 保険1：迂回路を付ける — 残差接続
+## 残差接続（[Residual Connection]{.en}）
 
-- 対策：部品を**迂回路つき**にする
+- 対策1：部品の入力を、部品の出力に足す
 
 $$
 x \leftarrow x + f(x)
 $$
 
-- 出力＝「元の $x$」＋「部品の仕事ぶん」。勾配は足し算の枝を**素通り**して入口まで届く
-- **残差接続**（[residual connection]{.en}）。コードでは `x + f(x)` と書くだけ
+- 出力は、元の $x$ に部品の出力 $f(x)$ を足したもの
+  - 足し算の微分は1なので、勾配は $f$ を通らずに**そのまま**入力側へ届く
+- **残差接続**（[residual connection]{.en}）：$x + f(x)$ の形の接続（コードは `x + f(x)`）
 
 ```{.d2 sketch="true" width="60%"}
 direction: right
@@ -99,16 +102,16 @@ X: "x" { style.fill: "#e1f5ff" }
 F: "部品 f" { style.fill: "#f5b7b1" }
 P: "+" { shape: circle; style.fill: "#d5f5e3" }
 X -> F -> P
-X -> P: 迂回路（勾配の抜け道）
+X -> P: 残差接続
 ```
 
-- 「積む」が「元の情報に**修正を足していく**」に変わる — 深くしても壊れにくい設計
+- 各段は、元の情報に**修正を足す**働きをする（深くしても学習が進みやすい）
 
 
-## 保険2：入力を揃えてから渡す — LayerNorm
+## LayerNorm（[Layer Normalization]{.en}）
 
-- 深く積むと、途中のベクトルの大きさがバラバラに育って学習が不安定になる
-- 各位置のベクトルを**平均0・ばらつき1**に揃える部品を、各部品の直前に置く
+- 深くすると途中のベクトルの大きさがばらつき、学習が不安定になる
+- 対策2：各位置のベクトルを**平均0・標準偏差1**にそろえる部品を、各部品の直前に置く
 
 ```{python}
 #| echo: true
@@ -116,7 +119,7 @@ import torch
 import torch.nn as nn
 
 torch.manual_seed(0)
-x = torch.randn(2, 5, 96) * 7 + 3          # 平均3・ばらつき7のベクトルたち
+x = torch.randn(2, 5, 96) * 7 + 3          # 平均3・標準偏差7のベクトル
 ln = nn.LayerNorm(96)
 y = ln(x)
 print(f"before: mean {x.mean():.2f} / std {x.std():.2f}")
@@ -131,20 +134,20 @@ import matplotlib.pyplot as plt
 
 fig, axes = plt.subplots(1, 2, figsize=(8.8, 2.6), sharey=True)
 axes[0].hist(x.flatten().numpy(), bins=40, color="#f5b041")
-axes[0].set_title("before — 大きさがばらばら", fontsize=11)
+axes[0].set_title("before：大きさがばらばら", fontsize=11)
 axes[1].hist(y.detach().flatten().numpy(), bins=40, color="#5dade2")
-axes[1].set_title("after — 平均0・ばらつき1に整列", fontsize=11)
+axes[1].set_title("after：平均0・標準偏差1", fontsize=11)
 plt.tight_layout()
 plt.show()
 ```
 
-- **LayerNorm**（[layer normalization]{.en}）— 「測る前に平均0・ばらつき1へ揃える」**標準化**の仲間（テストの素点を偏差値に直すのと同じ発想）
-- 揃えたあとに掛ける・足す用の小さなパラメータ（γ・β）だけ学習される
+- **LayerNorm**（[layer normalization]{.en}）：ベクトルを平均0・標準偏差1にそろえる**標準化**（テストの素点を偏差値に直すのと同じ考え方）
+- 学習するパラメータは、そろえたあとに掛ける値と足す値（γ・β）だけ
 
 
-## ブロック — Transformer の1段
+## Transformer ブロック
 
-- **ブロック**（[Transformer block]{.en}）：4部品を決まった順に組んだ1段
+- **ブロック**（[Transformer block]{.en}）：4つの部品を決まった順に組んだもの
 
 :::: {.columns}
 ::: {.column width="55%"}
@@ -159,8 +162,8 @@ class Block(nn.Module):
         self.ln2 = nn.LayerNorm(n_embd)
 
     def forward(self, x):
-        x = x + self.sa(self.ln1(x))   # 揃えて→会議→迂回路で合流
-        x = x + self.ff(self.ln2(x))   # 揃えて→考える→合流
+        x = x + self.sa(self.ln1(x))   # LayerNorm → attention → 残差接続
+        x = x + self.ff(self.ln2(x))   # LayerNorm → FFN → 残差接続
         return x
 ```
 :::
@@ -175,17 +178,17 @@ LN2: LayerNorm { style.fill: "#fdebd0" }
 FF: FFN { style.fill: "#f9e79f" }
 P2: "+" { shape: circle; style.fill: "#d5f5e3" }
 X0 -> LN1 -> SA -> P1
-X0 -> P1: 迂回路
+X0 -> P1: 残差接続
 P1 -> LN2 -> FF -> P2
-P1 -> P2: 迂回路
+P1 -> P2: 残差接続
 ```
 :::
 ::::
 
-- ==ブロックは入口と出口が同じ形==（T×n_embd）→ **いくらでも積み重ねられる**
+- ==ブロックは入力と出力の形が同じ==（T×n_embd）なので、**何段でも重ねられる**
 
 
-## 全身を組む — これが GPT {#peek-gpt-class}
+## GPT {#peek-gpt-class}
 
 ```{.d2 sketch="true" width="90%"}
 direction: right
@@ -193,7 +196,7 @@ A: "文字番号の列\n(B×T)" { style.fill: "#e1f5ff" }
 E: "埋め込み\n文字＋位置" { style.fill: "#fff4e1" }
 B1: "Block" { style.fill: "#f5b7b1" }
 B2: "Block" { style.fill: "#f5b7b1" }
-LN: "LayerNorm\n(仕上げ)" { style.fill: "#fdebd0" }
+LN: "LayerNorm\n(最後)" { style.fill: "#fdebd0" }
 H: "Linear\n96→3,045" { style.fill: "#f9e79f" }
 O: "全位置の\n次の1文字スコア" { style.fill: "#d5f5e3" }
 A -> E -> B1 -> B2 -> LN -> H -> O
@@ -219,94 +222,93 @@ class GPT(nn.Module):
         return self.head(self.ln_f(x))                    # (B, T, vocab) ロジット
 
 model = GPT(vocab_size=3045, n_embd=96, n_head=4, n_layer=2, block_size=64)
-logits = model(torch.randint(3045, (2, 10)))              # 2文・各10文字を試しに
+logits = model(torch.randint(3045, (2, 10)))              # 2文・各10文字で試す
 print(logits.shape)
 print(f"パラメータ数: {sum(p.numel() for p in model.parameters()):,}")
 ```
 
-- 入口は文字番号の列、出口は**全位置ぶんの「次の1文字」スコア** — バイグラムと同じ約束
-- 語彙は3,045（『吾輩は猫である』サイズ）— この語彙が体格のどこに効くかは次の勘定で
+- 入力は文字番号の列、出力は**全位置の次の1文字のスコア**（バイグラムと同じ）
+- 語彙は3,045（『吾輩は猫である』の語彙）
 
 
-## 中身の勘定
+## パラメータの内訳 {#peek-param-breakdown}
 
 ```{python}
 #| echo: true
 #| output-location: fragment
 parts = {"埋め込み（文字+位置）": [model.tok_emb, model.pos_emb],
          "ブロック×2": [model.blocks],
-         "仕上げの語彙スコア": [model.head]}
+         "最後の語彙スコア": [model.head]}
 for name, mods in parts.items():
     n = sum(p.numel() for m in mods for p in m.parameters())
     print(f"{name:12s}: {n:8,d}")
 ```
 
 ::: {.fragment}
-- 埋め込みと語彙スコアだけで**大半**を占める。この体格で日本語3,045字と戦う
-- GPT-2 も GPT-4 も、==この設計図のまま各部品を大きくして積んだだけ==（ブロック数十段・次元数千）
+- 埋め込みと語彙スコアで**大半**を占める
+- GPT-2 や GPT-3 も、==同じ構成で各部品を大きくし、段数を増やしたもの==（ブロック数十段・次元数千）
 :::
 
 
-## **Tweak** 設計図の数字で遊ぶ {.badge-practice}
+## **Tweak** モデルの設定を変える {.badge-practice}
 
-- [GPTクラスのコード](#peek-gpt-class){.peek} の設定を変えて、形とパラメータ数を確認（訓練はしないので一瞬）
+- [GPT クラスのコード](#peek-gpt-class){.peek}の設定を変えて、形とパラメータ数を確かめる（訓練はしないので、すぐ終わる）
 
 ::: {.tweak}
 | 変えること | 何が起きるか |
 |--|--|
-| `n_layer=2` → `8` | パラメータはどこがどれだけ増える？（内訳の勘定で確認） |
-| `n_embd=96` → `192` | 層を増やすのと次元を増やすの、効き方の違いは？ |
-| `block_size=64` → `128` | 増えるのは1部品だけ。どれ？（内訳の勘定はヒントにならない — なぜ？） |
+| `n_layer=2` → `8` | パラメータはどこがどれだけ増える？（内訳で確かめる） |
+| `n_embd=96` → `192` | 段数を増やす場合と、パラメータの増え方はどう違う？ |
+| `block_size=64` → `128` | 増えるのは1つの部品だけ。どれ？ |
 :::
 
-::: {.callout-tip title="ここで観察"}
-- `block_size` を倍にして増えるのは**位置の埋め込み表だけ**：64×96 = 6,144 → 128×96 = 12,288。パラメータ的には安い買い物（ただし各ヘッドが作る attention weight は T×T に広がるので、計算の手間は別勘定）
-- 内訳の勘定で pos_emb は「埋め込み」の行に混ざっている — 増分 6,144 はそこに現れる
+::: {.callout-tip title="結果"}
+- `block_size` を倍にして増えるのは**位置埋め込みの表だけ**：64×96 = 6,144 → 128×96 = 12,288
+  - パラメータは少ししか増えないが、各ヘッドの attention weight は T×T なので計算量は増える
+- 内訳では pos_emb は「埋め込み」の行に含まれ、増えた6,144個はそこに現れる
 :::
 
 
-## 全身を歩く — 自作GPT {.badge-practice}
+## 訓練済み GPT の各部品 {.badge-practice}
 
-いま組んだ `GPT` クラスの中身を、訓練済みの実重みで上から下まで歩く。
+いま組んだ `GPT` クラスの各部品の出力を、訓練済みの重みで順に見る。
 
 <iframe src="explorer/index.html#view=structure" width="100%" height="560" loading="lazy" style="border: 1px solid #ccc; border-radius: 6px; background: white;"></iframe>
 
-0. 左の箱を**入力から順に**クリックして、各部品の出力（ヒートマップ）を眺める
-1. 「＋ 残差」の前後でヒートマップの模様が**大きくは変わらない**ことを確認 — 迂回路の実感
-2. 各箱が今日の `GPT` クラスの**どの行**にあたるか、コードと突き合わせる
+0. 左の箱を**入力から順に**クリックし、各部品の出力（ヒートマップ）を見る
+1. 「＋ 残差」の前後で、ヒートマップの模様がどれだけ変わるかを書く
+2. 各箱が `GPT` クラスの**どの行**にあたるかを書く
 
 [エクスプローラを別タブで開く](explorer/index.html#view=structure){target="_blank"}
 
 
-## 本物の中を歩く {.badge-practice}
+## 大きなモデルの可視化 {.badge-practice}
 
-同じ設計図の**実物大**も歩ける。nanoGPT の中身を3Dで見られる公開デモ：
+同じ構成の大きなモデル（nanoGPT、GPT-2 など）の中身を3Dで見られる公開デモ：
 
 <iframe src="https://bbycroft.net/llm" width="100%" height="540" loading="lazy" style="border: 1px solid #ccc; border-radius: 6px;"></iframe>
 
-- 自作GPTの箱と対応する部品を**3つ**見つけて、隣の人に30秒で説明（Embedding／Attention／MLP＝FFN…）
-- ブラウザ内で GPT-2 を動かせる [Transformer Explainer](https://poloclub.github.io/transformer-explainer/) も同じ遊びができる／[LLM Visualization を別タブで開く](https://bbycroft.net/llm){target="_blank"}
+- この回の GPT の部品と対応する部品を**3つ**見つけ、隣の人に説明する（Embedding／Attention／MLP＝FFN など）
+- ブラウザ内で GPT-2 を動かせる [Transformer Explainer](https://poloclub.github.io/transformer-explainer/) でも同じことができる
+- [LLM Visualization を別タブで開く](https://bbycroft.net/llm){target="_blank"}
 
 ::: {.callout-note}
-どちらのデモにも、今日までに自作していない部品は（ほぼ）出てこない。
-「知らない箱」が出たら、それはたいてい名前が違うだけ — 対応表を作れたら勝ち。
+- どちらのデモにも、この講義で作っていない部品はほとんど出てこない
+- 知らない名前の箱の多くは、名前が違うだけ
 :::
 
 
 ## まとめ
 
-- 深さの税金は2つ：勾配消失（傾きの掛け算で痩せる）とベクトルの暴れ
-- **残差**＝ $x + f(x)$ の迂回路で勾配を守る。**LayerNorm**＝部品の前でベクトルを揃える
-- ブロック＝「揃えて会議、揃えて自習、どちらも迂回路つき」。同じ形で積み放題
-- 埋め込み→ブロック×N→語彙スコアで **GPT の全身が完成**。語彙まわりがパラメータの大半
+- 深くしたときの問題は2つ：勾配消失（傾きの積で小さくなる）と、ベクトルの大きさのばらつき
+- **残差接続**：$x + f(x)$ で、勾配を入力側まで届ける
+- **LayerNorm**：部品の前でベクトルの大きさをそろえる
+- ブロック：LayerNorm → attention → 残差接続、LayerNorm → FFN → 残差接続
+  - 入力と出力の形が同じなので、何段でも重ねられる
+- **GPT**：埋め込み → ブロック×N → 語彙スコア（パラメータの大半は埋め込みと語彙スコア）
 
 ::: {.small}
-**現在の設計図**　文字＋位置 → ==［LN→attention→＋］［LN→FFN→＋］×N== → 語彙スコア
-:::
-
-::: {.callout-note title="次回予告"}
-設計図はできた。次回、『吾輩は猫である』32万字を流し込んで**火を入れる**。
-デタラメしか言えないパラメータの山が、言葉を覚えていく様子を定点観測する。
+**ここまでのモデル**　文字＋位置 → ==［LN→attention→＋］［LN→FFN→＋］×N== → 語彙スコア
 :::
 
 
@@ -314,17 +316,17 @@ for name, mods in parts.items():
 
 以下の問題を**Pythonコード**で解け。
 
-### 問題1：迂回路の効果を勾配で確かめる
+### 問題1：残差接続と勾配
 
-残差接続の有無で入口に届く勾配がどう変わるか、ミニ実験で確かめよ。
+残差接続の有無で、入力に届く勾配がどう変わるかを確かめよ。
 
 1. `f = nn.Sequential(nn.Linear(16, 16), nn.ReLU())` を10個作り、`x = torch.randn(1, 16, requires_grad=True)` を用意
 2. **残差なし**（`x` に順に `f` を適用）と**残差あり**（`x + f(x)` を繰り返す）の2通りで出力の合計を `backward()`
-3. `x.grad.abs().mean()` を比較（残差ありの方が桁違いに大きいはず）
+3. `x.grad.abs().mean()` を両方表示して比べる
 
-### 問題2：語彙のコスト
+### 問題2：語彙の大きさとパラメータの数
 
-`vocab_size` を 3,045（文字レベル日本語）と 65（英語の文字レベル相当）にした GPT のパラメータ数を比べよ。差はどの部品から来るか、内訳の勘定で示せ。
+`vocab_size` を 3,045（日本語の文字単位）と 65（英語の文字単位程度）にした GPT のパラメータ数を比べよ。差がどの部品から来るかを、内訳で示せ。
 
 
 ## 解答例
@@ -363,5 +365,8 @@ for v in [3045, 65]:
           f"（うち語彙まわり {n_emb:7,d}）")
 ```
 
-- 問題1：ReLU 10段の掛け算で勾配は目に見えて痩せる（30秒リキャップの $0.5^{10}$ が現物で出る）。迂回路があると入口まで太いまま届く
-- 問題2：ブロック部分は同じなのに全体は大きく違う — **大語彙のコストは埋め込みと出口に集中**する。実物の LLM が文字でなくサブワード（BPE）を使う理由のひとつ
+- 問題1：残差接続がない場合、10段で入力側の勾配はとても小さくなる（[勾配消失](#peek-backprop){.peek}）
+  - 残差接続がある場合、入力側まで大きいまま届く
+- 問題2：ブロックは同じでも、全体のパラメータ数は大きく違う
+  - **語彙が大きいほど、埋め込みと語彙スコアのパラメータが増える**
+  - 実際の LLM が文字ではなくサブワード（BPE）を使う理由の1つ

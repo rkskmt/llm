@@ -1,6 +1,6 @@
 # Canonical training run on data/neko.txt. Produces the artifacts the decks
 # read (data/runs/neko/): loss log, snapshot samples during training, final
-# checkpoint, and longer generations for the 文豪テスト.
+# checkpoint, and longer generations for the opening passages of lm-introduction.
 #
 # torch.set_num_threads(1): on this hardware (WSL2 + conda-forge torch/OpenMP)
 # more threads are strictly slower (1t 289ms/iter, 4t 688ms, 28t 3.5s — measured

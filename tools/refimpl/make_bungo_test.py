@@ -1,4 +1,4 @@
-# Generates 文豪テスト candidate passages from the early-stopped checkpoint and
+# Generates the generated-text candidates for lm-introduction's opening passages from the early-stopped checkpoint and
 # checks each candidate's longest verbatim overlap with the corpus (must be
 # short — the quiz is unfair if the model just regurgitates Soseki).
 # Also probes memorization of the OVERFIT (10k) checkpoint for gpt-training.qmd.
@@ -45,7 +45,7 @@ def main():
     torch.set_num_threads(1)
     corpus = (ROOT / "data" / "neko.txt").read_text(encoding="utf-8")
 
-    print("== best (early-stop) ckpt: 文豪テスト candidates ==")
+    print("== best (early-stop) ckpt: opening-passage candidates ==")
     model, vocab = load("best")
     for seed in range(8):
         s = gen(model, vocab, "　", 120, temperature=0.8, top_k=40, seed=seed)
