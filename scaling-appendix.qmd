@@ -243,12 +243,15 @@ $N$ が10倍になるごとに、$L - L_\infty$ は同じ割合（$10^{-\alpha}$
 :::
 
 
-## べき乗則が現れる場所
+## ロングテール（[Long Tail]{.en}）
 
-- べき乗則は、**順位と量**の関係によく現れる（順位 $r$ 番目の量 $\propto r^{-\alpha}$）
-  - SNS のフォロワー数、本の売上、都市の人口など
+- べき乗則は**順位と量**の関係によく現れる（本の売上、フォロワー数など）
+- **ロングテール**（[long tail]{.en}）：右に長く延びる、小さな値の部分
+  - 1つ1つは小さいが、数が多いので合計は大きい
+  - ネット通販：売れにくい商品も合計すると大きな市場（Anderson、2004）
+  - LLM：学習データにまれな知識は苦手（[Kandpalほか、2023](https://arxiv.org/abs/2211.08411)）
 
-::: {.fig width="80%"}
+::: {.fig width="75%"}
 ```{python}
 #| echo: false
 # data/followers.csv: how many accounts have each follower count (tools/fetch_followers.py)
@@ -286,25 +289,6 @@ plt.show()
 - データ：[SNAP Higgs Twitter Dataset](https://snap.stanford.edu/data/higgs-twitter.html)（De Domenicoほか、2013）
 - ヒッグス粒子発見（2012年7月）について投稿した X（旧 Twitter）アカウントどうしのフォローだけを数えた
 :::
-
-
-## ロングテール（[Long Tail]{.en}）
-
-- **ロングテール**（[long tail]{.en}）：順位順に並べたグラフで、右側に長く延びる小さな値の部分
-  - 長い尻尾（tail）に見えることからの名前
-  - **ヘッド**（[head]{.en}）：左側に並ぶ少数の上位
-- テールの1つ1つは小さいが、数が多いので合計は大きい
-  - フォロワー数の図では、テールの合計がヘッドの合計を上回る
-
-
-## ネット通販と LLM のロングテール
-
-- ネット通販は棚の広さに縛られないので、まれにしか売れない商品も並べられる
-  - テールに入る商品も、売上を合計すると大きな市場になる（Anderson、2004）
-- LLM の知識にもロングテールがある
-  - 学習データにまれにしか出てこない事柄ほど、LLM は正しく答えにくい
-  - モデルを大きくすると改善するが、テールの知識に十分答えるには、モデルを何桁も大きくする必要があると推定されている
-  - 原論文：[Large Language Models Struggle to Learn Long-Tail Knowledge](https://arxiv.org/abs/2211.08411)（Kandpalほか、2023）
 
 
 ## この5点の実験とスケーリング則
