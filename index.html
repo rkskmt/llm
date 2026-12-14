@@ -191,6 +191,7 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
+  <script src="attention-ui.js" defer=""></script>
   <meta name="qmd-web-source" content="4b15377a69fb98624c4450eb2ec1f3b4971bccf2">
 </head>
 <body class="quarto-light">
@@ -211,7 +212,9 @@
 
 </div>
 </div>
-<div class="lectures">
+<style>.reveal{--network-node-size:34px;}</style>
+<div class="lectures network attention" style="--net-layers:3">
+<div class="lec-group">
 <div id="導入" class="sec cat1">
 導入
 </div>
@@ -220,6 +223,8 @@
 <li><a href="./lm-introduction.html">言語モデル</a></li>
 </ul>
 </div>
+</div>
+<div class="lec-group">
 <div id="言語モデルの基礎" class="sec cat2">
 言語モデルの基礎
 </div>
@@ -232,6 +237,8 @@
 <li><a href="./mlp-lm.html">MLP 言語モデル</a></li>
 </ul>
 </div>
+</div>
+<div class="lec-group">
 <div id="attention-と-gpt" class="sec cat3">
 Attention と GPT
 </div>
@@ -248,6 +255,8 @@ Attention と GPT
 <li><a href="./bungo-project.html">最終プロジェクト：作家の文体で書く GPT</a></li>
 </ul>
 </div>
+</div>
+<div class="lec-group">
 <div id="参考資料-回数外" class="sec">
 参考資料 <span class="sub">回数外</span>
 </div>
@@ -256,6 +265,7 @@ Attention と GPT
 <li><a href="./bpe-appendix.html">BPE トークナイザ</a></li>
 <li><a href="./scaling-appendix.html">スケーリング則</a></li>
 </ul>
+</div>
 </div>
 </div>
 <script>

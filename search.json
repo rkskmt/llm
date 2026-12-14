@@ -158,7 +158,7 @@
     "href": "index.html#大規模言語モデル",
     "title": "LLM Lectures",
     "section": "大規模言語モデル",
-    "text": "大規模言語モデル\n\nPDF\n\n全15回。次の1文字の予測から始めて、最終回は好きな作家の文章で GPT を訓練する。\n\n\n\n\n\n\n\n\n\n導入\n\n\n\n言語モデル\n\n\n\n言語モデルの基礎\n\n\n\nトークン化\nバイグラム\nニューラル・バイグラム\n埋め込み\nMLP 言語モデル\n\n\n\nAttention と GPT\n\n\n\nAttention\nSelf-Attention\n位置埋め込みと因果マスク\nMulti-Head Attention と FFN\nTransformer ブロック\nGPT の訓練\nサンプリング\nChatGPT との違い\n最終プロジェクト：作家の文体で書く GPT\n\n\n\n参考資料 回数外\n\n\n\nBPE トークナイザ\nスケーリング則"
+    "text": "大規模言語モデル\n\nPDF\n\n全15回。次の1文字の予測から始めて、最終回は好きな作家の文章で GPT を訓練する。\n\n\n\n\n\n\n\n\n\n\n\n導入\n\n\n\n言語モデル\n\n\n\n\n\n言語モデルの基礎\n\n\n\nトークン化\nバイグラム\nニューラル・バイグラム\n埋め込み\nMLP 言語モデル\n\n\n\n\n\nAttention と GPT\n\n\n\nAttention\nSelf-Attention\n位置埋め込みと因果マスク\nMulti-Head Attention と FFN\nTransformer ブロック\nGPT の訓練\nサンプリング\nChatGPT との違い\n最終プロジェクト：作家の文体で書く GPT\n\n\n\n\n\n参考資料 回数外\n\n\n\nBPE トークナイザ\nスケーリング則"
   },
   {
     "objectID": "gpt-training.html#ミニバッチを切り出す",
@@ -424,7 +424,7 @@
     "href": "handouts.html#handouts",
     "title": "LLM Lectures",
     "section": "Handouts",
-    "text": "Handouts\n\n← Lectures\n\n各回スライドの配布用 PDF。クリックで開く。番号は講義一覧と対応。\n\n\n\n導入\n\n\n\n言語モデル\n\n\n\n言語モデルの基礎\n\n\n\nトークン化\nバイグラム\nニューラル・バイグラム\n埋め込み\nMLP 言語モデル\n\n\n\nAttention と GPT\n\n\n\nAttention\nSelf-Attention\n位置埋め込みと因果マスク\nMulti-Head Attention と FFN\nTransformer ブロック\nGPT の訓練\nサンプリング\nChatGPT との違い\n最終プロジェクト：作家の文体で書く GPT\n\n\n\n参考資料 回数外\n\n\n\nBPE トークナイザ\nスケーリング則"
+    "text": "Handouts\n\n← Lectures\n\n各回スライドの配布用 PDF。クリックで開く。番号は講義一覧と対応。\n\n\n\n\n\n導入\n\n\n\n言語モデル\n\n\n\n\n\n言語モデルの基礎\n\n\n\nトークン化\nバイグラム\nニューラル・バイグラム\n埋め込み\nMLP 言語モデル\n\n\n\n\n\nAttention と GPT\n\n\n\nAttention\nSelf-Attention\n位置埋め込みと因果マスク\nMulti-Head Attention と FFN\nTransformer ブロック\nGPT の訓練\nサンプリング\nChatGPT との違い\n最終プロジェクト：作家の文体で書く GPT\n\n\n\n\n\n参考資料 回数外\n\n\n\nBPE トークナイザ\nスケーリング則"
   },
   {
     "objectID": "lm-introduction.html#peek-classifier",
@@ -1930,5 +1930,19 @@
     "title": "Transformer ブロック",
     "section": "（参考）LayerNorm の逆伝播の式",
     "text": "（参考）LayerNorm の逆伝播の式\n\n\n1つの位置のベクトル \\(x_1, \\dots, x_d\\) について、\\(\\hat{x}_i = (x_i - \\mu)/\\sigma\\)（\\(\\mu\\) は平均、\\(\\sigma\\) は標準偏差）\n\\(\\mu\\) と \\(\\sigma\\) も \\(x\\) から計算するので、\\(x_j\\) を動かすとすべての \\(\\hat{x}_i\\) が動く\n\\(\\hat{x}\\) への勾配を \\(g_i\\) とすると\n\n\\[\n\\frac{\\partial L}{\\partial x_j} = \\frac{1}{\\sigma}\\Big(g_j - \\frac{1}{d}\\sum_i g_i - \\hat{x}_j\\,\\frac{1}{d}\\sum_i g_i\\,\\hat{x}_i\\Big)\n\\]\n\n第2項は平均を引いた分、第3項は標準偏差で割った分から来る\nコードの (g - g.mean(...) - xh * (g * xh).mean(...)) / sigma は、この式をそのまま計算したもの"
+  },
+  {
+    "objectID": "scaling-appendix.html#べき乗則の形",
+    "href": "scaling-appendix.html#べき乗則の形",
+    "title": "スケーリング則",
+    "section": "べき乗則の形",
+    "text": "べき乗則の形\n\n\n\n\n\n\n\n\n\n\n\n形を見るための例：\\(L_\\infty = 1.5\\)、\\(A = 2.5\\)、\\(\\alpha = 0.5\\)（赤い点は \\(N = 1, 10, 100, 1000\\)）\n\n\n\\(N\\) が10倍になるごとに、\\(L - L_\\infty\\) は同じ割合（\\(10^{-\\alpha}\\) 倍）で小さくなる"
+  },
+  {
+    "objectID": "scaling-appendix.html#べき乗則が現れる場所",
+    "href": "scaling-appendix.html#べき乗則が現れる場所",
+    "title": "スケーリング則",
+    "section": "べき乗則が現れる場所",
+    "text": "べき乗則が現れる場所\n\n\n順位と量：本の売上、フォロワー数など\nロングテール（long tail）：右に長く延びる、小さな値の部分\n\n1つ1つは小さいが、数が多いので合計は大きい\nネット通販：売れにくい商品も合計すると大きな市場（Anderson、2004）\nLLM：学習データにまれな知識は苦手（Kandpalほか、2023）\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nデータ：SNAP Higgs Twitter Dataset（De Domenicoほか、2013）\nヒッグス粒子発見（2012年7月）について投稿した X（旧 Twitter）アカウントどうしのフォローだけを数えた"
   }
 ]

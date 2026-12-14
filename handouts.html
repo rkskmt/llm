@@ -191,6 +191,7 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
+  <script src="attention-ui.js" defer=""></script>
   <meta name="qmd-web-source" content="69d06575b586d55b9c438ec3cb861788ff160d84">
 </head>
 <body class="quarto-light">
@@ -205,7 +206,9 @@
 <div class="idx-lead">
 <p>各回スライドの配布用 PDF。クリックで開く。番号は講義一覧と対応。</p>
 </div>
-<div class="lectures">
+<style>.reveal{--network-node-size:34px;}</style>
+<div class="lectures network attention" style="--net-layers:3">
+<div class="lec-group">
 <div id="導入" class="sec cat1">
 導入
 </div>
@@ -214,6 +217,8 @@
 <li><a href="pdf/lm-introduction.pdf" target="_blank">言語モデル</a></li>
 </ul>
 </div>
+</div>
+<div class="lec-group">
 <div id="言語モデルの基礎" class="sec cat2">
 言語モデルの基礎
 </div>
@@ -226,6 +231,8 @@
 <li><a href="pdf/mlp-lm.pdf" target="_blank">MLP 言語モデル</a></li>
 </ul>
 </div>
+</div>
+<div class="lec-group">
 <div id="attention-と-gpt" class="sec cat3">
 Attention と GPT
 </div>
@@ -242,6 +249,8 @@ Attention と GPT
 <li><a href="pdf/bungo-project.pdf" target="_blank">最終プロジェクト：作家の文体で書く GPT</a></li>
 </ul>
 </div>
+</div>
+<div class="lec-group">
 <div id="参考資料-回数外" class="sec">
 参考資料 <span class="sub">回数外</span>
 </div>
@@ -250,6 +259,7 @@ Attention と GPT
 <li><a href="pdf/bpe-appendix.pdf" target="_blank">BPE トークナイザ</a></li>
 <li><a href="pdf/scaling-appendix.pdf" target="_blank">スケーリング則</a></li>
 </ul>
+</div>
 </div>
 </div>
 

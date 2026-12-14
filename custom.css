@@ -1808,6 +1808,26 @@ a.lightbox[href]::after {
   .reveal .lectures.network .grid li>a.net-hot::before{animation:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--network-active,#e2731c) 40%,transparent)}
   .reveal .lectures.network > .net-lines .net-flow{animation:none;stroke-dasharray:none;stroke-width:calc(var(--network-line-width,1px) + .6px)}
 }
+/* attention lines (`network-lines: attention`, attention-ui.js): a line from
+   each lecture to each earlier one, as wide and as dark as its weight
+   (--attn-shade, 0 to 1). Firing lights the lines into the node and the
+   earlier lectures as far as their weights go, each showing its weight. */
+.reveal .lectures.network.attention > .net-lines .attn-edge{stroke:var(--network-line,#bcc5cf);
+  stroke-width:calc(var(--network-line-width,1px)*(.6 + var(--attn-shade,0)*2.6));stroke-opacity:calc(.3 + var(--attn-shade,0)*.7);
+  transition:opacity .16s ease}
+.reveal .lectures.network.attention.net-firing > .net-lines .attn-edge{opacity:.3}
+.reveal .lectures.network.attention > .net-lines .attn-lit{stroke:var(--network-active,#e2731c);
+  stroke-width:calc(var(--network-line-width,1px)*(.6 + var(--attn-shade,0)*3.4));stroke-opacity:calc(.25 + var(--attn-shade,0)*.75)}
+.reveal .lectures.network.attention > .net-lines .attn-flow{stroke-opacity:var(--attn-shade,0)}
+.reveal .lectures.network.attention.net-firing .grid:not(.app) li>a.net-on{opacity:calc(.35 + var(--attn-shade,0)*.65)}
+.reveal .lectures.network.attention .grid li>a{position:relative}
+.reveal .lectures.network.attention .attn-weight{position:absolute;z-index:2;left:calc(var(--network-node-size,42px)*.6);top:-10px;padding:1px 5px;
+  border-radius:9px;background:#fff;box-shadow:0 0 0 1.5px var(--network-active,#e2731c);color:#14202b;font-size:11px;font-weight:700;line-height:1.3;
+  font-variant-numeric:tabular-nums;pointer-events:none}
+.reveal .lectures.network.attention .attn-weight:empty{display:none}
+@media (prefers-reduced-motion: reduce) {
+  .reveal .lectures.network.attention > .net-lines .attn-edge{transition:none}
+}
 /* handouts: the PDF icon takes width from every label, so tighten the layers */
 .reveal .slides section:has(.lectures.network) .lectures.network:has(.grid.dl){column-gap:32px}
 .reveal .lectures.network .grid.dl li>a{gap:8px;font-size:13.5px}
@@ -1843,6 +1863,7 @@ a.lightbox[href]::after {
     height:var(--net-node)!important;font-size:calc(var(--net-node)*.42)}
   .reveal-viewport.reveal-scroll .reveal .lectures.network .lec-group:has(> .sec.output) .grid li>a::before{flex-basis:calc(var(--net-node)*1.5);
     width:calc(var(--net-node)*1.5)!important;height:calc(var(--net-node)*1.5)!important;font-size:calc(var(--net-node)*.62)}
+  .reveal-viewport.reveal-scroll .reveal .lectures.network.attention .attn-weight{left:calc(50% + var(--net-node)*.2)}
 }
 /* Below 720px the columns are too narrow for a label: stack the layers, with
    a strip of crossing lines between them in place of the drawn connections.

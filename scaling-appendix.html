@@ -173,13 +173,13 @@
             config.math.config = config.math.config.replace("_HTML", "_CHTML");
             config.math.CommonHTML = { scale: 127, matchFontHeight: false };
           }
-          // A ruled or network lecture index lays itself out at the
-          // window's width (custom.css). reveal.js's slide view
-          // fixes every slide at 1280x720 and scales it, and reveal.js
+          // A ruled, network or attention lecture index lays itself
+          // out at the window's width (custom.css). reveal.js's slide
+          // view fixes every slide at 1280x720 and scales it, and reveal.js
           // switches to the scroll view only below 435px, so open such
           // a page in the scroll view at every width. Quarto calls
           // initialize at the end of <body>, so the page is parsed.
-          if (config && document.querySelector(".lectures.ruled, .lectures.network")) {
+          if (config && document.querySelector(".lectures.ruled, .lectures.network, .lectures.attention")) {
             config.view = "scroll";
           }
           return initialize.call(this, config);
@@ -194,7 +194,8 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="7d23a7205ab494d2bfc9d76f875296f6550b7728">
+  <script src="attention-ui.js" defer=""></script>
+  <meta name="qmd-web-source" content="722c014ec3dc5e39ee67e0febca11e95d09be5d9">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -281,7 +282,7 @@ rkskmt
 <section id="幅16倍とパラメータの数" class="slide level2">
 <h2>幅16倍とパラメータの数</h2>
 <div class="slide-body">
-<div id="d1419e72" class="cell" data-execution_count="1">
+<div id="e2318ff6" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -333,7 +334,7 @@ rkskmt
 <section id="大きいモデルほど最小の-val-loss-が低い" class="slide level2">
 <h2>大きいモデルほど最小の val loss が低い</h2>
 <div class="slide-body">
-<div id="1c9a4a14" class="cell" data-execution_count="2">
+<div id="022178dd" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -386,7 +387,7 @@ rkskmt
 <section id="大きいモデルは損失が早く下がる" class="slide level2">
 <h2>大きいモデルは損失が早く下がる</h2>
 <div class="slide-body">
-<div id="c9f740a2" class="cell" data-execution_count="3">
+<div id="eb811fd7" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -403,7 +404,7 @@ rkskmt
 <section id="最大のモデルは途中から上がる" class="slide level2">
 <h2>最大のモデルは途中から上がる</h2>
 <div class="slide-body">
-<div id="0d2f9ca6" class="cell" data-execution_count="4">
+<div id="bb8e9169" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -459,6 +460,57 @@ rkskmt
 </ul></li>
 <li>原論文：<a href="https://arxiv.org/abs/2001.08361">Scaling Laws for Neural Language Models</a>（Kaplanほか、2020）</li>
 </ul>
+</div>
+</section>
+<section id="べき乗則の形" class="slide level2">
+<h2>べき乗則の形</h2>
+<div class="slide-body">
+<div id="5dc11caf" class="cell" data-execution_count="5">
+<div class="cell-output cell-output-display">
+<div>
+<figure>
+<p><a href="scaling-appendix_files/figure-revealjs/cell-6-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-7"><img data-src="scaling-appendix_files/figure-revealjs/cell-6-output-1.png" width="910" height="253"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="caption-note">
+<p>形を見るための例：<span class="math inline">\(L_\infty = 1.5\)</span>、<span class="math inline">\(A = 2.5\)</span>、<span class="math inline">\(\alpha = 0.5\)</span>（赤い点は <span class="math inline">\(N = 1, 10, 100, 1000\)</span>）</p>
+</div>
+<div class="takeaway">
+<p><span class="math inline">\(N\)</span> が10倍になるごとに、<span class="math inline">\(L - L_\infty\)</span> は同じ割合（<span class="math inline">\(10^{-\alpha}\)</span> 倍）で小さくなる</p>
+</div>
+</div>
+</section>
+<section id="べき乗則が現れる場所" class="slide level2">
+<h2>べき乗則が現れる場所</h2>
+<div class="slide-body">
+<ul>
+<li><strong>順位と量</strong>：本の売上、フォロワー数など</li>
+<li><strong>ロングテール</strong>（<span class="en">long tail</span>）：右に長く延びる、小さな値の部分
+<ul>
+<li>1つ1つは小さいが、数が多いので合計は大きい</li>
+<li>ネット通販：売れにくい商品も合計すると大きな市場（Anderson、2004）</li>
+<li>LLM：学習データにまれな知識は苦手（<a href="https://arxiv.org/abs/2211.08411">Kandpalほか、2023</a>）</li>
+</ul></li>
+</ul>
+<div class="fig">
+<div id="007da43d" class="cell" data-execution_count="6">
+<div class="cell-output cell-output-display">
+<div>
+<figure>
+<p><a href="scaling-appendix_files/figure-revealjs/cell-7-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-8"><img data-src="scaling-appendix_files/figure-revealjs/cell-7-output-1.png" style="width:75.0%"></a></p>
+</figure>
+</div>
+</div>
+</div>
+</div>
+<div class="caption-note">
+<ul>
+<li>データ：<a href="https://snap.stanford.edu/data/higgs-twitter.html">SNAP Higgs Twitter Dataset</a>（De Domenicoほか、2013）</li>
+<li>ヒッグス粒子発見（2012年7月）について投稿した X（旧 Twitter）アカウントどうしのフォローだけを数えた</li>
+</ul>
+</div>
 </div>
 </section>
 <section id="この5点の実験とスケーリング則" class="slide level2">
