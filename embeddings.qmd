@@ -144,9 +144,9 @@ import json
 print(json.load(open("data/runs/frozen/embeddings.json", encoding="utf-8"))["frz-train"], end="")
 ```
 
-- `nn.Embedding(V, 2)`：表引きをする部品（中身は V×2 の行列）
+- `nn.Embedding(V, 2)`：表引きをする層（中身は V×2 の行列）
 - `nn.Linear(2, V)`：線形の変換（重みとバイアス）
-- `nn.Sequential`：部品を順につなぐ
+- `nn.Sequential`：層を順につなぐ
 - ミニバッチは `torch.randint` で選んだ番号の組だけで損失を計算する
 
 
@@ -271,7 +271,7 @@ print("emb_map.html を保存した")
 ```
 
 
-## 散布図から分かること
+## 散布図から分かること {#peek-emb-findings}
 
 - **文字の種類ごとに分かれる傾向**がある（ひらがな・カタカナ・漢字・記号）
   - 文字の種類は教えていない
@@ -302,15 +302,15 @@ print("emb_map.html を保存した")
 :::
 
 
-## 部品の対応表
+## `nn.Embedding`・`nn.Linear`・ミニバッチ
 
-| 部品 | 中身 |
+| 名前 | 内容 |
 |---|---|
 | `nn.Embedding(V, d)` | V×d 行列から行を取り出す（バイグラムの $W$ の入口側） |
 | `nn.Linear(d, V)` | 線形の変換でスコアに戻す（バイグラムの $W$ の出口側） |
 | ミニバッチ | 毎回ランダムに選んだ一部で勾配を計算し、更新する |
 
-- 新しいのは**表引きを2段に分けた**ことで、ほかはこれまでの部品の組み合わせ
+- モデルで新しいのは**表引きを2段に分けた**ことで、線形の変換・softmax・交差エントロピーはバイグラムと同じ
 
 
 ## **Tweak** 学習の設定を変える {.badge-practice}

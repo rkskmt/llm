@@ -6,7 +6,6 @@ subtitle: "ヘッドを並べ、位置ごとの変換を加える"
 ## ここまで
 
 - 言語モデル用のヘッド：位置埋め込みと因果マスクを入れた `Head`
-- GPT を組むには、部品がまだ2つ足りない
 
 ::: {.callout-important title="質問"}
 「」の対応を見ることと、直前の文字を見ること。ヘッド1本の attention weight（1枚の表）で、**両方を同時に**できるか？
@@ -14,7 +13,7 @@ subtitle: "ヘッドを並べ、位置ごとの変換を加える"
 
 ::: {.fragment}
 - できない（1枚の表が持てる重みの配分は**1通り**）
-- 1つ目の部品：==ヘッドを複数並べる==
+- ==ヘッドを複数並べる==必要がある
 :::
 
 
@@ -65,7 +64,7 @@ head = Head(n_embd=96, head_size=24, block_size=64)
 print(head(torch.randn(2, 10, 96)).shape)
 ```
 
-- 位置埋め込みと因果マスクの回の `Head` と違うのは、`B, T, C = x.shape` と `transpose(-2, -1)` の**2行**
+- [因果マスクを入れた `Head`](position-mask.qmd#peek-head){.peek}と違うのは、`B, T, C = x.shape` と `transpose(-2, -1)` の**2行**
 
 
 ## ヘッド1本の attention weight では足りない
@@ -160,8 +159,8 @@ C -> P
 
 ## FFN（[Feed-Forward Network]{.en}）
 
-- attention は、ほかの文字から情報を**集める**部品
-  - 集めた情報を**変換する**部品がまだない
+- attention は、ほかの文字から情報を**集める**
+  - 集めた情報を位置ごとに**変換する**計算はまだない
 - **FFN**（[feed-forward network]{.en}）：各位置のベクトルに、2層の MLP（線形 → ReLU → 線形）を通す
 
 ```{python}
@@ -196,13 +195,13 @@ A -> L1 -> R -> L2 -> B
 ## 中間の幅を4倍にする理由
 
 - FFN の幅は 96 → **384** → 96
-- [ReLU の折り目](mlp-lm.qmd#peek-mlp){.peek}は==中間の幅の数==だけできる（1位置あたり**384個**）
+- [ReLU の折り目](mlp-lm.qmd#peek-relu-sum){.peek}は==中間の幅の数==だけできる（1位置あたり**384個**）
 - 中間も入口と同じ幅なら、折り目は96個
 - 中間の幅は入口より広くするのが一般的で、GPT では**4倍**（GPT-2 も GPT-3 も4倍）
 
-::: {.callout-note title="パラメータの数"}
-- FFN：$96 \times 384 \times 2 \approx 74{,}000$ 個/ブロック
-- multi-head attention（約37,000個）の**2倍**
+::: {.callout-note}
+- FFN のパラメータ：$96 \times 384 \times 2 \approx 74{,}000$ 個/ブロック
+  - multi-head attention（約37,000個）の**2倍**
 :::
 
 
@@ -262,7 +261,7 @@ A -> L1 -> R -> L2 -> B
 
 1. ヘッド1本：`query`・`key`・`value`（各 96×24、バイアスなし）
 2. ヘッド4本ぶんに `proj`（96×96＋バイアス96）を足す
-3. 合計をコードの結果と比べる（ずれたら、数え忘れた部品を探す）
+3. 合計をコードの結果と比べる（ずれたら、数え忘れたパラメータを探す）
 
 
 ## 解答例

@@ -218,9 +218,9 @@ fig, ax = plt.subplots(figsize=(7.2, 3.0))
 ax.plot(p, -np.log(p), color="#5dade2", lw=2.5)
 for px in [0.9, 0.5, 0.01]:
     ax.plot([px], [-np.log(px)], "o", color="#e74c3c", ms=7)
-ax.annotate("p=0.9 → 損失 0.11", xy=(0.9, 0.105), xytext=(0.55, 1.5),
+ax.annotate("p=0.9 → 損失 0.11\n（正解にほぼ確実な確率を付けた）", xy=(0.9, 0.105), xytext=(0.55, 1.5),
             fontsize=10, arrowprops=dict(arrowstyle="->", color="#555"))
-ax.annotate("p=0.01 → 損失 4.61", xy=(0.013, 4.55), xytext=(0.12, 4.0),
+ax.annotate("p=0.01 → 損失 4.61\n（正解にほとんど確率を付けなかった）", xy=(0.013, 4.55), xytext=(0.12, 4.0),
             fontsize=10, arrowprops=dict(arrowstyle="->", color="#555"))
 ax.set_xlabel("正解に付けた確率 p")
 ax.set_ylabel("損失 −log p")

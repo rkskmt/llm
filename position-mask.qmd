@@ -1,6 +1,6 @@
 ---
 title: "位置埋め込みと因果マスク"
-subtitle: "self-attention を言語モデルで使うための部品"
+subtitle: "self-attention に語順を入れ、未来の文字を隠す"
 ---
 
 ## ここまで
@@ -16,13 +16,15 @@ self-attention に「ねこがねず」と「こねがねず」（前4文字を�
 
 ## 問題1：並べ替えても出力が変わらない
 
+- [self-attention のクラス](attention-qkv.qmd#peek-sa-module){.peek}に、文字を並べ替えた入力を入れる
+
 ```{python}
 #| echo: true
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-class SelfAttention(nn.Module):                     # Self-Attention の回と同じクラス
+class SelfAttention(nn.Module):
     def __init__(self, n_embd, head_size):
         super().__init__()
         self.query = nn.Linear(n_embd, head_size, bias=False)
@@ -141,7 +143,7 @@ plt.show()
 ## 問題2：訓練中に未来の文字が見える
 
 - 言語モデルの訓練では、各位置で**次の文字**を予測する
-- [Self-Attention の回](attention-qkv.qmd#peek-qkv-full){.peek}の **attention weight**（$T \times T$）は、**すべてのマス**に値がある
+- [self-attention の **attention weight**](attention-qkv.qmd#peek-qkv-full){.peek}（$T \times T$）は、**すべてのマス**に値がある
   - 3文字目の行が、5文字目も見ている
 
 ::: {.callout-important title="質問"}
@@ -182,7 +184,7 @@ print(F.softmax(masked, dim=-1).round(decimals=3))
 :::
 
 
-## ヘッド（[Head]{.en}）
+## ヘッド（[Head]{.en}） {#peek-head}
 
 - 位置埋め込みは入口で足すので、attention 側の変更はマスクの2行だけ
 - **ヘッド**（[head]{.en}）：因果マスクを入れた self-attention の1単位
@@ -309,7 +311,7 @@ plt.show()
 `Head(n_embd=8, head_size=4, block_size=16)` に **17文字**（`torch.randn(17, 8)`）を入れると何が起きるか。予想してから実行し、エラーの原因を `tril` の形から説明せよ。
 
 1. 実行してエラーメッセージを読む
-2. ChatGPT の仕様にある「コンテキスト長（一度に扱える長さ）」が何で決まるかを、この回の部品で1行で書く
+2. ChatGPT の仕様にある「コンテキスト長（一度に扱える長さ）」が何で決まるかを、`Head` クラスの中身を根拠に1行で書く
 
 
 ## 解答例

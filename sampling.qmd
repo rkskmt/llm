@@ -30,7 +30,7 @@ chars = blob["vocab"]
 stoi = {c: i for i, c in enumerate(chars)}
 ```
 
-- [gpt.py](tools/refimpl/gpt.py) と [ckpt_best.pt](data/runs/neko/ckpt_best.pt) は GPT の訓練の回と同じ場所に置く
+- [gpt.py](tools/refimpl/gpt.py) は自分のスクリプトと同じフォルダ、[ckpt_best.pt](data/runs/neko/ckpt_best.pt) は `data/runs/neko/` に置く
 
 
 ## 毎回1位だけを選ぶ
@@ -72,7 +72,7 @@ C -> A: 末尾に足すと、また同じ入力 { style.stroke-dash: 3 }
   - 問題は、どれくらいばらつかせるか
 
 
-## temperature
+## temperature {#peek-temperature}
 
 - softmax の**前**に、スコアを $T$ で割る
 
@@ -148,7 +148,7 @@ for label, T in [("A", 2.0), ("B", 0.2), ("C", 0.8)]:
 ::: {.fragment}
 - **A** は T=2.0：==珍しい漢字が多く出る==（確率の低い文字が多く選ばれる）
 - **B** は T=0.2：文法は安定しているが、同じ言い回しを繰り返す
-- **C** は T=0.8：適度にばらつき、原文に最も近い
+- **C** は T=0.8：適度にばらつき、3つの中で最も自然に読める
 - 3つとも `gen("吾輩は", 80, temperature=T)` で生成（シードは0で共通）
 :::
 

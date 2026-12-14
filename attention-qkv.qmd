@@ -135,7 +135,7 @@ $$
 \mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d}}\right) V
 $$
 
-| 式の部品 | 3つのステップとの対応 |
+| 式の中の計算 | 3つのステップとの対応 |
 |---|---|
 | $QK^\top$ | ① 関連度を測る（全ペアの内積） |
 | $\sqrt{d}$ で割る | ①′ 大きさの補正 |
@@ -216,10 +216,10 @@ attention weight の**右上半分がすべて0**になっている。この回�
 [エクスプローラを別タブで開く](explorer/index.html#view=attn&layer=0&head=1){target="_blank"}
 
 
-## nn.Module にする
+## nn.Module にする {#peek-sa-module}
 
 - あとで組み合わせるため、クラスにする
-- `nn.Module`：PyTorch の部品の型
+- `nn.Module`：PyTorch の層やモデルに共通の型
   - [`__init__` に層、`forward` に計算手順]{.hl}を書くと `sa(x)` で呼べる
 
 ```{python}

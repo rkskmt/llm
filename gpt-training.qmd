@@ -398,16 +398,16 @@ print("attn_view.html をブラウザで開く")
 :::
 
 
-## 全部品の値を見る（GPT エクスプローラ） {.badge-practice}
+## 各層の出力と予測（GPT エクスプローラ） {.badge-practice}
 
-attention weight だけでなく、**全部品の出力**を見られる（埋め込みから次の1文字の予測まで、すべて訓練済みモデルの値）。
+attention weight だけでなく、**すべての層の出力**を見られる（埋め込みから次の1文字の予測まで、すべて訓練済みモデルの値）。
 
 <iframe src="explorer/index.html#view=predict&token=0" width="100%" height="560" loading="lazy" style="border: 1px solid #ccc; border-radius: 6px; background: white;"></iframe>
 
-0. 最初に開いているのは「吾」の位置の予測。1位の文字と確率を書く（埋め込みの回の「吾」の次は90%が「輩」と比べる）
+0. 最初に開いているのは「吾」の位置の予測。1位の文字と確率を書き、[本文では「吾」の次の90%が「輩」](embeddings.qmd#peek-emb-findings){.peek}だったことと比べる
 1. 文字を順にクリックし、予測が文脈でどう変わるかを見る
-2. 途中の部品（LayerNorm・FFN・残差）も開き、ヒートマップを見る
-3. 部品を1つ選び、その部品が何をしているかを隣の人に説明する
+2. 途中の層（LayerNorm・FFN・残差接続）も開き、ヒートマップを見る
+3. 箱を1つ選び、その層が何をしているかを隣の人に説明する
 
 [エクスプローラを別タブで開く](explorer/index.html#view=predict&token=0){target="_blank"}
 

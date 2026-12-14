@@ -1,6 +1,7 @@
-# Generates the generated-text candidates for lm-introduction's opening passages from the early-stopped checkpoint and
-# checks each candidate's longest verbatim overlap with the corpus (must be
-# short — the quiz is unfair if the model just regurgitates Soseki).
+# Generates the generated-text candidates for lm-introduction's opening
+# passages from the early-stopped checkpoint and checks each candidate's longest
+# verbatim overlap with the corpus (must be short — the quiz is unfair if the
+# model just regurgitates Soseki).
 # Also probes memorization of the OVERFIT (10k) checkpoint for gpt-training.qmd.
 
 from pathlib import Path

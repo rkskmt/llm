@@ -20,14 +20,14 @@ subtitle: "残差接続と LayerNorm で GPT を組む"
 :::
 
 
-## これまでの部品
+## これまでのクラス
 
 - この回のコードは `Head`・`MultiHead`・`FeedForward` の続き（自分のファイルの続きに書くか、下をコピーして先頭に置く）
 
 ```{python}
 #| echo: true
 #| code-fold: true
-#| code-summary: "これまでの部品（Head / MultiHead / FeedForward）"
+#| code-summary: "これまでのクラス（Head / MultiHead / FeedForward）"
 import math
 import torch
 import torch.nn as nn
@@ -74,32 +74,32 @@ class FeedForward(nn.Module):
 ## 勾配消失（[Vanishing Gradient]{.en}） {#peek-backprop}
 
 - **勾配**：各パラメータを動かすと損失がどう変わるか（`loss.backward()` が計算する）
-- 深いネットワークは変換の連なりで、==入力側の勾配は、途中の各部品の傾きの積==になる（連鎖律、[chain rule]{.en}）
+- 深いネットワークは変換の連なりで、==入力側の勾配は、途中の各層の傾きの積==になる（連鎖律、[chain rule]{.en}）
 
 $$
-\text{入力側の勾配} = (\text{部品Cの傾き}) \times (\text{部品Bの傾き}) \times (\text{部品Aの傾き})
+\text{入力側の勾配} = (\text{層Cの傾き}) \times (\text{層Bの傾き}) \times (\text{層Aの傾き})
 $$
 
-- 例：どの部品も傾きが 0.5 なら、3段で $0.5^3 = 0.125$、**10段で $0.5^{10} \approx 0.001$**
+- 例：どの層も傾きが 0.5 なら、3段で $0.5^3 = 0.125$、**10段で $0.5^{10} \approx 0.001$**
 - **勾配消失**（[vanishing gradient]{.en}）：1より小さい傾きが続き、==入力側の層の勾配が小さくなりすぎて==学習が進まないこと
 
 
 ## 残差接続（[Residual Connection]{.en}）
 
-- 対策1：部品の入力を、部品の出力に足す
+- 対策1：層の入力を、その層の出力に足す
 
 $$
 x \leftarrow x + f(x)
 $$
 
-- 出力は、元の $x$ に部品の出力 $f(x)$ を足したもの
+- 出力は、元の $x$ に層の出力 $f(x)$ を足したもの
   - 足し算の微分は1なので、勾配は $f$ を通らずに**そのまま**入力側へ届く
 - **残差接続**（[residual connection]{.en}）：$x + f(x)$ の形の接続（コードは `x + f(x)`）
 
 ```{.d2 sketch="true" width="60%"}
 direction: right
 X: "x" { style.fill: "#e1f5ff" }
-F: "部品 f" { style.fill: "#f5b7b1" }
+F: "層 f" { style.fill: "#f5b7b1" }
 P: "+" { shape: circle; style.fill: "#d5f5e3" }
 X -> F -> P
 X -> P: 残差接続
@@ -111,7 +111,7 @@ X -> P: 残差接続
 ## LayerNorm（[Layer Normalization]{.en}）
 
 - 深くすると途中のベクトルの大きさがばらつき、学習が不安定になる
-- 対策2：各位置のベクトルを**平均0・標準偏差1**にそろえる部品を、各部品の直前に置く
+- 対策2：各位置のベクトルを**平均0・標準偏差1**にそろえる層を、attention と FFN の直前に置く
 
 ```{python}
 #| echo: true
@@ -147,7 +147,7 @@ plt.show()
 
 ## Transformer ブロック
 
-- **ブロック**（[Transformer block]{.en}）：4つの部品を決まった順に組んだもの
+- **ブロック**（[Transformer block]{.en}）：LayerNorm → multi-head attention、LayerNorm → FFN の順に、それぞれ残差接続を付けて組んだもの
 
 :::: {.columns}
 ::: {.column width="55%"}
@@ -246,7 +246,7 @@ for name, mods in parts.items():
 
 ::: {.fragment}
 - 埋め込みと語彙スコアで**大半**を占める
-- GPT-2 や GPT-3 も、==同じ構成で各部品を大きくし、段数を増やしたもの==（ブロック数十段・次元数千）
+- GPT-2 や GPT-3 も、==同じ構成で次元を大きくし、段数を増やしたもの==（ブロック数十段・次元数千）
 :::
 
 
@@ -259,7 +259,7 @@ for name, mods in parts.items():
 |--|--|
 | `n_layer=2` → `8` | パラメータはどこがどれだけ増える？（内訳で確かめる） |
 | `n_embd=96` → `192` | 段数を増やす場合と、パラメータの増え方はどう違う？ |
-| `block_size=64` → `128` | 増えるのは1つの部品だけ。どれ？ |
+| `block_size=64` → `128` | パラメータが増えるのはどこ？ |
 :::
 
 ::: {.callout-tip title="結果"}
@@ -269,13 +269,13 @@ for name, mods in parts.items():
 :::
 
 
-## 訓練済み GPT の各部品 {.badge-practice}
+## 訓練済み GPT の各層の出力 {.badge-practice}
 
-いま組んだ `GPT` クラスの各部品の出力を、訓練済みの重みで順に見る。
+いま組んだ `GPT` クラスの各層の出力を、訓練済みの重みで順に見る。
 
 <iframe src="explorer/index.html#view=structure" width="100%" height="560" loading="lazy" style="border: 1px solid #ccc; border-radius: 6px; background: white;"></iframe>
 
-0. 左の箱を**入力から順に**クリックし、各部品の出力（ヒートマップ）を見る
+0. 左の箱を**入力から順に**クリックし、各箱の出力（ヒートマップ）を見る
 1. 「＋ 残差」の前後で、ヒートマップの模様がどれだけ変わるかを書く
 2. 各箱が `GPT` クラスの**どの行**にあたるかを書く
 
@@ -288,12 +288,12 @@ for name, mods in parts.items():
 
 <iframe src="https://bbycroft.net/llm" width="100%" height="540" loading="lazy" style="border: 1px solid #ccc; border-radius: 6px;"></iframe>
 
-- この回の GPT の部品と対応する部品を**3つ**見つけ、隣の人に説明する（Embedding／Attention／MLP＝FFN など）
+- `GPT` クラスの層と対応する箱を**3つ**見つけ、隣の人に説明する（Embedding／Attention／MLP＝FFN など）
 - ブラウザ内で GPT-2 を動かせる [Transformer Explainer](https://poloclub.github.io/transformer-explainer/) でも同じことができる
 - [LLM Visualization を別タブで開く](https://bbycroft.net/llm){target="_blank"}
 
 ::: {.callout-note}
-- どちらのデモにも、この講義で作っていない部品はほとんど出てこない
+- どちらのデモにも、この講義で作っていない層や計算はほとんど出てこない
 - 知らない名前の箱の多くは、名前が違うだけ
 :::
 
@@ -302,7 +302,7 @@ for name, mods in parts.items():
 
 - 深くしたときの問題は2つ：勾配消失（傾きの積で小さくなる）と、ベクトルの大きさのばらつき
 - **残差接続**：$x + f(x)$ で、勾配を入力側まで届ける
-- **LayerNorm**：部品の前でベクトルの大きさをそろえる
+- **LayerNorm**：attention と FFN の前でベクトルの大きさをそろえる
 - ブロック：LayerNorm → attention → 残差接続、LayerNorm → FFN → 残差接続
   - 入力と出力の形が同じなので、何段でも重ねられる
 - **GPT**：埋め込み → ブロック×N → 語彙スコア（パラメータの大半は埋め込みと語彙スコア）
@@ -326,7 +326,7 @@ for name, mods in parts.items():
 
 ### 問題2：語彙の大きさとパラメータの数
 
-`vocab_size` を 3,045（日本語の文字単位）と 65（英語の文字単位程度）にした GPT のパラメータ数を比べよ。差がどの部品から来るかを、内訳で示せ。
+`vocab_size` を 3,045（日本語の文字単位）と 65（英語の文字単位程度）にした GPT のパラメータ数を比べよ。差が内訳のどの行から来るかを示せ。
 
 
 ## 解答例

@@ -44,9 +44,9 @@ x3 -> h3
 - **RNN**（[Recurrent Neural Network]{.en}）：自分の出力を次の入力に戻す構造を持つネットワーク
 
 
-## RNN の部品
+## RNN の計算
 
-- 部品は埋め込み・行列・tanh（ロジスティック関数に似たS字の関数）・softmax
+- 使うのは埋め込み・行列・tanh（ロジスティック関数に似たS字の関数）・softmax
 - 違いは、**forward の中に1文字ずつ進むループ**があること
 
 ```{python}
@@ -225,7 +225,7 @@ plt.show()
 
 ## LSTM（[Long Short-Term Memory]{.en}）
 
-- **LSTM**（[Long Short-Term Memory]{.en}、1997）：隠れ状態に**ゲート**（何を通し、何を消すかを決める部品）を付けた RNN
+- **LSTM**（[Long Short-Term Memory]{.en}、1997）：隠れ状態に**ゲート**（0〜1 の値を掛けて、どの情報を通し、どれを消すかを決める）を付けた RNN
 - 勾配消失がかなり軽くなり、2010年代の音声認識や機械翻訳（seq2seq）で広く使われた
 - それでも、次の問題は構造上解決できなかった
 
@@ -250,11 +250,11 @@ print(f"  GPT（2ブロック+FFN）    : {r['fwd_gpt_ms']:.0f} ms")
 
 ## 2017年：Transformer
 
-- attention は、LSTM による機械翻訳の**補助の部品**として提案された（どの単語を見るかを決める）
+- attention は、LSTM による機械翻訳で、**どの入力の単語を見るかを決める**ために提案された
 - 2017年の論文 *Attention Is All You Need* が、RNN を使わず attention だけで翻訳できることを示した
   - この構成が、この講義で組んだ **Transformer**
 - RNN は今も、音声処理や省電力のデバイスで使われている
-  - 並列に訓練できる RNN（Mamba など）の研究も続いている
+  - 並列に訓練できる再帰型のモデル（Mamba など）も研究されている
 
 
 ## まとめ

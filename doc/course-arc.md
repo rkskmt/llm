@@ -6,7 +6,7 @@
 
 ## コンセプト（1行）
 
-第1コースでは、`fit()` の1行が行う計算を NumPy で書き、手書き数字を読む分類器を作った。続編では、**「次の1文字を当てる」分類器として、文章を書く機械（小さなGPT）を部品から作る**。両コースを同じ形にそろえる。
+第1コースでは、`fit()` の1行が行う計算を NumPy で書き、手書き数字を読む分類器を作った。続編では、**「次の1文字を当てる」分類器として、文章を書く小さな GPT を一から作る**。両コースを同じ形にそろえる。
 
 初回に置く橋渡しの一言：
 
@@ -14,13 +14,13 @@
 > 言語モデルは「文章→語彙全体の確率分布（＝次の1文字）」を出す分類器。
 > 損失も同じ交差エントロピーだ。
 
-初回に、**新しく学ぶ部品は「埋め込み」と「attention」の2つ**だと示す。
+初回に、この講義の中心になる新しい仕組みが**「埋め込み」と「attention」**であることを示す。
 
 ## 難易度を下げる4つの決定（Karpathy との差別化）
 
 1. **導出しない。** 勾配・初期化・数値安定性の議論は落とす。第1コースで `backward` を NumPy で書いているので、autograd は「同じ計算を任せる道具」として渡せる。扱うのは「forward は何か・損失は何か」だけ。softmax(QKᵀ/√d)V は「①関連度を測る ②割合にする ③混ぜる」の**3ステップの表計算**として教える。
 2. **手計算は1回だけ。** backprop回の手計算の再演として、**トークン3個・2次元での attention 手計算**を1回だけ。数値は検算コードで逆算設計（σ(0)=0.5 方式）。
-3. **1回1部品＋毎回実験。** 全回に Tweak と演習。どの回も、増える部品は1つ。
+3. **1回に新しい仕組みを1つ＋毎回実験。** 全回に Tweak と演習。
 4. **生成文で上達が分かる。** 精度の数字ではなく**生成された文**で上達が分かる題材（架空の地名→作家の文体）。
 
 RNN/LSTM は本編から**完全カット**（MLP言語モデルの「固定窓の限界」が歴史的動機を代替）。BPE は名前だけ紹介して回数外へ。
@@ -77,7 +77,7 @@ RNN/LSTM は本編から**完全カット**（MLP言語モデルの「固定窓�
 
 3層で賄う。中心はこのリポジトリのツール：
 
-1. **GPT エクスプローラ（このリポジトリのツール）** — `explorer/index.html`。訓練済み ckpt_best の実重み・実活性で、構造図→部品クリック→中身（ヒートマップ／attention weight＋弧／次の1文字分布）。CDN 不要・日本語・講義用語。**段階違いで4箇所に iframe 埋め込み**：Self-Attention の回（`#view=attn`、右上が0＝次の回の因果マスクの問い）／Multi-Head Attention の回（`#view=heads`、ヘッドごとの役割）／Transformer ブロックの回（`#view=structure`、全部品の出力）／訓練の回（`#view=predict`、予測の変化）。詳細は §実測ログ
+1. **GPT エクスプローラ（このリポジトリのツール）**：`explorer/index.html`。訓練済み ckpt_best の実重み・実活性で、構造図→箱をクリック→中身（ヒートマップ／attention weight＋弧／次の1文字分布）。CDN 不要・日本語・講義用語。**段階違いで4箇所に iframe 埋め込み**：Self-Attention の回（`#view=attn`、右上が0＝次の回の因果マスクの問い）／Multi-Head Attention の回（`#view=heads`、ヘッドごとの役割）／Transformer ブロックの回（`#view=structure`、全層の出力）／訓練の回（`#view=predict`、予測の変化）。詳細は §実測ログ
 2. **既存の公開デモ** — [LLM Visualization](https://bbycroft.net/llm)（bbycroft）は大きなモデルの例として Transformer ブロックの回に **iframe 埋め込み**（X-Frame-Options なしを実測確認済み）。[Transformer Explainer](https://poloclub.github.io/transformer-explainer/) は ChatGPT との違いの回に **iframe 埋め込み**（動作確認済み — Temperature スライダ・Top-k/Top-p 切替・サブワード分割が見える。GPT-2 small）。Transformer ブロックの回からはリンクのみ。見るだけにならないよう「隣の人に説明する」課題を付ける
 3. **BertViz** — attention weight を対話的に見る用途で訓練回で採用（§実測ログの BertViz 項）。スライダー系（temperature 等）は plotly 組み込み slider で足りる
 4. **plotly iframe（IP3200 方式）** — 埋め込みの d=2 の散布図は plotly の text scatter で対話化（ズーム・ホバー・凡例切替。初期表示は全域＝「吾」が離れていることが最初から見える）。`fig.write_html("iframes/…", include_plotlyjs="directory")` → `::: {.plotly-iframe src=…}`（cleanslidekit の lua）。`iframes/` はレンダー時再生成（gitignore）＋ resources。plotly は environment.yml に追加済み
@@ -206,7 +206,7 @@ RNN/LSTM は本編から**完全カット**（MLP言語モデルの「固定窓�
 
 ### 自作GPTエクスプローラ（explorer/、export_explorer_data.py）
 
-- `explorer/index.html` — 自作の対話的モデル可視化（CDN・外部依存なし）。ckpt_best のプリセット2文（冒頭文・会話文）の全部品活性を `data_neko.js`（約690KB）に事前計算。構造図→部品クリックで中身（ヒートマップ／attention weight＋弧／q・k・v／次の1文字分布）
+- `explorer/index.html`：対話的なモデルの可視化（CDN・外部依存なし）。ckpt_best のプリセット2文（冒頭文・会話文）の全層の活性を `data_neko.js`（約690KB）に事前計算。構造図→箱をクリックで中身（ヒートマップ／attention weight＋弧／q・k・v／次の1文字分布）
 - URLハッシュで初期ビュー指定：`#view=attn|heads|structure|predict&layer=&head=&token=&preset=`。デッキには iframe（`loading="lazy"`）で段階違いに埋め込み（Self-Attention／Multi-Head Attention／Transformer ブロック／GPT の訓練の回）
 - **実測（explorer データより）**：「吾」の位置の次文字予想1位は「輩」**71.4%**（埋め込みの回の「吾の次は90%が輩」と比べられる）。「だ」（名前はまだ→無）の位置の予想上位は そ4.0%／一3.5%／し2.2% — **「無」は上位に来ない**。attention weight は戻るが予想は弱い、と書くこと（過大主張禁止）
 - 外部デモの iframe 可否を実測：bbycroft.net/llm も poloclub の Transformer Explainer も **X-Frame-Options / CSP なし＝埋め込み可**（ヘッダ確認）
@@ -240,7 +240,7 @@ RNN/LSTM は本編から**完全カット**（MLP言語モデルの「固定窓�
 ### デッキ別の実測（ckpt_best／neko.txt）
 
 - **質問に答えない実験（to-chatgpt）**：`gen("「君の名前は何かね」", 60, seed=1)` → 改行付きの会話劇の続き（「それでね、どうですかも知れないのは…」）— 質問を登場人物のセリフとして続ける。seed 0・2 も同系。**「：」は語彙 3,045 字に無い**（`stoi["："]` は KeyError）— 「質問：／答え：」形式は入力不能
-- **ハルシネーション解剖（to-chatgpt）**：`gen("吾輩の主人は", 60, seed=0)` 中の「**寒月君は猫**としてはならんのだから」— 「寒月君は猫」は本文 **0回**。部品は実在：「寒月君は」**59回**・「猫として」**4回**（「は猫」28回）
+- **ハルシネーション解剖（to-chatgpt）**：`gen("吾輩の主人は", 60, seed=0)` 中の「**寒月君は猫**としてはならんのだから」。「寒月君は猫」は本文に **0回**。それぞれの語句は本文にある：「寒月君は」**59回**・「猫として」**4回**（「は猫」28回）
 - **重さ（to-chatgpt）**：817,125 × 4B = 3.27MB、`ckpt_best.pt` 実測 **3.4MB**（語彙表・cfg 同梱）。`neko.txt` は **0.96MB**（958,243B）— モデルは原作より重い
 - **分布の尖り/平ら（lm-introduction）**：「であ」の次＝「る」**962/1,139 = 84.5%**・候補**12種**。「、」の次＝1位「そ」**425/6,773 = 6.3%**・候補**1,044種**。（参考：「吾輩は」の次は こ8.6%／猫5.3%・111種 — 未使用）
 - **top-p（sampling、p=0.9 のとき残る文字数）**：「吾輩は猫であ」→ **1文字**（「る」92.2%）／「吾輩は」→ **299文字**／「。」→ 297／「、」→ 342 — 可変枠の実証
@@ -249,4 +249,4 @@ RNN/LSTM は本編から**完全カット**（MLP言語モデルの「固定窓�
 
 ## 未決事項
 
-- **回数**：**全15回**。「部品を束ねる」は2回に分ける（1回に4部品を詰め込まない）。削る必要が出たら「サンプリング」を訓練の回に含める手が残っている
+- **回数**：**全15回**。multi-head attention・FFN と残差接続・LayerNorm は2回に分ける（1回に4つを詰め込まない）。削る必要が出たら「サンプリング」を訓練の回に含める手が残っている

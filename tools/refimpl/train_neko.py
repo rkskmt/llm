@@ -2,10 +2,9 @@
 # read (data/runs/neko/): loss log, snapshot samples during training, final
 # checkpoint, and longer generations for the opening passages of lm-introduction.
 #
-# torch.set_num_threads(1): on this hardware (WSL2 + conda-forge torch/OpenMP)
-# more threads are strictly slower (1t 289ms/iter, 4t 688ms, 28t 3.5s — measured
-# 2026-07-08). Single thread is also the most predictable across student machines,
-# so 1 thread is what the course scripts use and what every quoted timing means.
+# torch.set_num_threads(1): for a model this small, more OpenMP threads can be
+# slower than one, and one thread behaves the same on every student machine, so
+# the course scripts use one thread.
 #
 # Usage: python train_neko.py [--iters N] [--tag NAME]
 
