@@ -22,10 +22,10 @@
 - [窓を広げる](pdf/mlp-lm.pdf){target="_blank"}
 :::
 
-### Attention を開けて GPT を組む {.sec .cat3}
+### Attention と GPT {.sec .cat3}
 ::: {.grid .cat3 .dl}
 - [注目という発想](pdf/attention-intuition.pdf){target="_blank"}
-- [Q・K・V を開ける](pdf/attention-qkv.pdf){target="_blank"}
+- [Q・K・V](pdf/attention-qkv.pdf){target="_blank"}
 - [順序とカンニング](pdf/position-mask.pdf){target="_blank"}
 - [束ねて、考える](pdf/multihead-ffn.pdf){target="_blank"}
 - [深く積む](pdf/transformer-block.pdf){target="_blank"}

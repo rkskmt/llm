@@ -77,7 +77,7 @@
   <header>
     <h1>自作GPTエクスプローラ</h1>
     <select id="preset"></select>
-    <span class="hint">左の箱をクリック＝部品の中身を開く／上の文字をクリック＝その場所の視線と予想に切り替え</span>
+    <span class="hint">左の箱をクリック＝部品の中身を開く／上の文字をクリック＝その場所の attention weight と予想に切り替え</span>
   </header>
   <div id="tokenbar">
     <svg id="arcs"></svg>
@@ -238,7 +238,7 @@ function renderMap() {
     box.className = "blockbox";
     box.innerHTML = `<div class="blocktitle">ブロック ${b + 1}</div>`;
     box.appendChild(node("LayerNorm（揃える）", `${t}×96`, "ln1", b));
-    const sa = node("マルチヘッド注意（会議）", `4ヘッド`, "sa", b);
+    const sa = node("multi-head attention（会議）", `4ヘッド`, "sa", b);
     box.appendChild(sa);
     const chips = document.createElement("div");
     chips.className = "headchips";
@@ -283,8 +283,8 @@ function headDetail() {
   const { layer, head } = S.open;
   const h = P().blocks[layer].heads[head];
   const d = document.getElementById("detail");
-  d.innerHTML = `<h2>視線の表 — ブロック${layer + 1} / <span style="color:${HEADCOL[head]}">head ${head}</span></h2>
-    <div class="note">行＝見る側、列＝見られる側。各行の合計が1。上の文字列には選択中の行（「${P().tokens[S.token]}」の視線）が弧で出ている。</div>`;
+  d.innerHTML = `<h2>Attention weight — ブロック${layer + 1} / <span style="color:${HEADCOL[head]}">head ${head}</span></h2>
+    <div class="note">行＝見る側、列＝見られる側。各行の合計が1。上の文字列には選択中の行（「${P().tokens[S.token]}」から各文字への重み）が弧で出ている。</div>`;
   const tb = document.createElement("table");
   tb.className = "attn";
   const toks = P().tokens;
@@ -313,8 +313,8 @@ function headDetail() {
 function saDetail() {
   const b = S.open.layer;
   const d = document.getElementById("detail");
-  d.innerHTML = `<h2>マルチヘッド注意 — ブロック${b + 1} の4系統の視線</h2>
-    <div class="note">同じ入力から4枚の「視線の表」。それぞれ何の係に見えるか？（クリックで拡大。上の文字列には4色の弧＝選択中の文字の視線）</div>`;
+  d.innerHTML = `<h2>Multi-head attention — ブロック${b + 1} の4ヘッドの attention weight</h2>
+    <div class="note">同じ入力から4枚の attention weight。それぞれ何の係に見えるか？（クリックで拡大。上の文字列には4色の弧＝選択中の文字から各文字への重み）</div>`;
   const grid = document.createElement("div");
   grid.style.cssText = "display:flex;gap:14px;flex-wrap:wrap";
   P().blocks[b].heads.forEach((h, hi) => {
@@ -376,9 +376,9 @@ function renderDetail() {
     "emb-pos": ["位置埋め込み — 「何文字目か」のベクトル", p.pos_emb, "文字によらず、位置だけで決まる。"],
     "x0": ["文字＋位置 — ブロックへの入力", p.x0, "「3文字目の『は』」のような合成ベクトルになった。"],
     "ln1": [`LayerNorm — ブロック${S.open.layer + 1}の会議前`, b.ln1, "各行が平均0・ばらつき1に揃えられている。"],
-    "res1": [`残差合流後 — ブロック${S.open.layer + 1}（入力＋注意の仕事ぶん）`, b.res1, "元の情報に「会議の成果」が足されたところ。"],
+    "res1": [`残差合流後 — ブロック${S.open.layer + 1}（入力＋attention の仕事ぶん）`, b.res1, "元の情報に「会議の成果」が足されたところ。"],
     "ln2": [`LayerNorm — ブロック${S.open.layer + 1}の自習前`, b.ln2, ""],
-    "ffn": [`FFN の出力 — ブロック${S.open.layer + 1}（位置ごとに考えた結果）`, b.ffn_out, "FFN は自分の行しか見ない（見る仕事は注意の担当）。"],
+    "ffn": [`FFN の出力 — ブロック${S.open.layer + 1}（位置ごとに考えた結果）`, b.ffn_out, "FFN は自分の行しか見ない（見る仕事は attention の担当）。"],
     "res2": [`残差合流後 — ブロック${S.open.layer + 1}の出口`, b.res2, "これが次のブロック（または仕上げ）への入力。"],
     "lnf": ["LayerNorm（仕上げ） — 語彙スコア直前", p.ln_f, "この直後に 96次元 → 3,045字のスコアに変換される。"],
   };

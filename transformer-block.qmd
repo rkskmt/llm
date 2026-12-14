@@ -5,7 +5,7 @@ subtitle: "残差と LayerNorm — 勾配を守って、GPT の全身を組む"
 
 ## 前回の振り返り
 
-- **マルチヘッド注意**（会議で集める）と **FFN**（席に戻って考える）ができた
+- **multi-head attention**（会議で集める）と **FFN**（席に戻って考える）ができた
 - どちらも==入口と出口が同じ形== — 理屈の上では、いくらでも積み重ねられる
 
 ::: {.callout-important title="質問"}
@@ -169,7 +169,7 @@ class Block(nn.Module):
 direction: up
 X0: 入力 x { style.fill: "#e1f5ff" }
 LN1: LayerNorm { style.fill: "#fdebd0" }
-SA: マルチヘッド注意 { style.fill: "#f5b7b1" }
+SA: "multi-head attention" { style.fill: "#f5b7b1" }
 P1: "+" { shape: circle; style.fill: "#d5f5e3" }
 LN2: LayerNorm { style.fill: "#fdebd0" }
 FF: FFN { style.fill: "#f9e79f" }
@@ -260,7 +260,7 @@ for name, mods in parts.items():
 :::
 
 ::: {.callout-tip title="ここで観察"}
-- `block_size` を倍にして増えるのは**位置の埋め込み表だけ**：64×96 = 6,144 → 128×96 = 12,288。パラメータ的には安い買い物（ただし各ヘッドが作る視線の表は T×T に広がるので、計算の手間は別勘定）
+- `block_size` を倍にして増えるのは**位置の埋め込み表だけ**：64×96 = 6,144 → 128×96 = 12,288。パラメータ的には安い買い物（ただし各ヘッドが作る attention weight は T×T に広がるので、計算の手間は別勘定）
 - 内訳の勘定で pos_emb は「埋め込み」の行に混ざっている — 増分 6,144 はそこに現れる
 :::
 
@@ -301,7 +301,7 @@ for name, mods in parts.items():
 - 埋め込み→ブロック×N→語彙スコアで **GPT の全身が完成**。語彙まわりがパラメータの大半
 
 ::: {.small}
-**現在の設計図**　文字＋位置 → ==［LN→注意→＋］［LN→FFN→＋］×N== → 語彙スコア
+**現在の設計図**　文字＋位置 → ==［LN→attention→＋］［LN→FFN→＋］×N== → 語彙スコア
 :::
 
 ::: {.callout-note title="次回予告"}

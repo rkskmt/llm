@@ -27,10 +27,10 @@
 - [窓を広げる](mlp-lm.qmd)
 :::
 
-### Attention を開けて GPT を組む {.sec .cat3}
+### Attention と GPT {.sec .cat3}
 ::: {.grid .cat3}
 - [注目という発想](attention-intuition.qmd)
-- [Q・K・V を開ける](attention-qkv.qmd)
+- [Q・K・V](attention-qkv.qmd)
 - [順序とカンニング](position-mask.qmd)
 - [束ねて、考える](multihead-ffn.qmd)
 - [深く積む](transformer-block.qmd)

@@ -1,11 +1,11 @@
 ---
-title: "Q・K・V を開ける"
-subtitle: "自己注意の実装 — 有名な式の正体は行列積と softmax だけ"
+title: "Q・K・V"
+subtitle: "self-attention の実装 — 有名な式の正体は行列積と softmax だけ"
 ---
 
 ## 前回の振り返り
 
-- 注意＝3ステップの表計算：**関連度（内積）→ 割合（softmax）→ 重み付き平均**
+- attention＝3ステップの表計算：**関連度（内積）→ 割合（softmax）→ 重み付き平均**
 - 手計算も検算も済んだ。残った疑問はこれだった
 
 ::: {.callout-important title="前回の宿題"}
@@ -29,7 +29,7 @@ X = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])   # 3文字ぶんの埋め込
 print(X @ X.T)
 ```
 
-- 対角（自分×自分）が最有力 — 自分の埋め込みに一番似ているのは自分。==視線が自分に吸い付いて==、他人の情報がほとんど混ざらない
+- 対角（自分×自分）が最有力 — 自分の埋め込みに一番似ているのは自分。==重みが自分に集中して==、他の文字の情報がほとんど混ざらない
 - しかも内積は**対称**：「AがBを見る強さ」＝「BがAを見る強さ」。だが言語の関係は非対称 — ==「まだ」には「名前」が要るが、「名前」に「まだ」は要らない==
 - 結論：**「私が探すもの」と「私が掲げる看板」は別物にしたい** — だから変換を挟む
 
@@ -88,7 +88,7 @@ print(scores)
 ```
 
 - `Q @ K.T` の $(i, j)$ 成分＝「$i$ 文字目の探しもの」と「$j$ 文字目の名札」の内積
-- ==$T \times T$ の「視線の表」==が1回の行列積で出る
+- ==関連度の表（$T \times T$）==が1回の行列積で出る
 
 
 ## スケーリング — 内積は次元で膨らむ
@@ -110,7 +110,7 @@ for d in [2, 64]:
 
 ::: {.fragment}
 - 足し合わせる項が $d$ 個あるので $\sqrt{d}$ 倍で膨らむ（2→64 で約5.7倍）
-- スコアが大きすぎると softmax が**一極集中**して、視線が1点に固まってしまう
+- スコアが大きすぎると softmax の重みが**一極集中**して、ほぼ1文字しか混ざらなくなる
 
 ```{python}
 #| echo: true
@@ -157,18 +157,18 @@ Wk = np.array([[1.0, 1.0], [0.0, 1.0]])
 Wv = np.array([[1.0, 0.0], [0.0, 1.0]])
 
 Q, K, V = X @ Wq, X @ Wk, X @ Wv
-weights = softmax_rows(Q @ K.T / np.sqrt(2))   # 視線の表（各行の合計が1）
+weights = softmax_rows(Q @ K.T / np.sqrt(2))   # attention weight（各行の合計が1）
 out = weights @ V                              # 各文字の「混ぜた結果」
 
 print(weights.round(3))
 print(out.round(3))
 ```
 
-- 出力は**文字ごとに1本**：3文字入れたら、視線済みベクトルが3本返る
-- **自己注意**（[self-attention]{.en}）：どの文字も「自分の探しもの」で全員を見る計算
+- 出力は**文字ごとに1本**：3文字入れたら、文脈つきベクトルが3本返る
+- **self-attention**：どの文字も「自分の探しもの」で全員を見る計算
 
 
-## 視線の表を絵にする
+## Attention weight を絵にする
 
 ```{python}
 #| echo: false
@@ -186,27 +186,27 @@ for i in range(3):
         ax.text(j, i, f"{weights[i, j]:.2f}", ha="center", va="center",
                 color="white" if weights[i, j] > 0.5 else "#1a5276")
 ax.set_xlabel("見られる側（K）"); ax.set_ylabel("見る側（Q）")
-ax.set_title("視線の表 — 各行の合計が1")
+ax.set_title("attention weight — 各行の合計が1")
 plt.tight_layout()
 plt.show()
 ```
 
-- どの文字がどの文字を何割見ているか — **視線の配分が読める**
-- この先、本物のモデルの視線もこの絵で覗く
+- 行ごとに、その文字がどの文字を何割見ているかが読める
+- この先、訓練済みモデルの attention weight もこの絵で見る
 
 
-## 本物の視線を先取りで覗く {.badge-practice}
+## 訓練済みモデルの attention weight {.badge-practice}
 
-この講義の最終形 —『吾輩は猫である』で訓練済みの自作GPT — の「視線の表」を、今日の道具だけで読んでみる。
+この講義の最終形 —『吾輩は猫である』で訓練済みの自作GPT — の attention weight を、今日の道具だけで読んでみる。
 
 <iframe src="explorer/index.html#view=attn&layer=0&head=1" width="100%" height="560" loading="lazy" style="border: 1px solid #ccc; border-radius: 6px; background: white;"></iframe>
 
-0. 上の文字をクリックして、弧（＝その場所の視線）の飛び先を観察
+0. 上の文字をクリックして、弧（＝クリックした文字から各文字への重み）の行き先を観察
 1. この head 1 が「何を見る係」なのか、ひとことで言語化
 2. 左の head 0・head 3 のサムネイルをクリックして、係の違いを確認（q・k・v の3枚のヒートマップも本物）
 
 ::: {.callout-important title="気づいてしまった人へ"}
-視線の表の**右上半分がきれいに空**になっている。今日の式 $\mathrm{softmax}(QK^\top/\sqrt{d})\,V$ のままでは、こうはならないはず — なぜか。次回の主役。
+attention weight の**右上半分がきれいに空**になっている。今日の式 $\mathrm{softmax}(QK^\top/\sqrt{d})\,V$ のままでは、こうはならないはず — なぜか。次回の主役。
 :::
 
 [エクスプローラを別タブで開く](explorer/index.html#view=attn&layer=0&head=1){target="_blank"}
@@ -244,20 +244,20 @@ print(sa(x).shape)
 - forward は実質3行。`bias=False` は「行列1枚」を式のとおりに書いただけ
 
 
-## **Tweak** 行列をいじって視線を操る {.badge-practice}
+## **Tweak** 行列を変えて attention weight を動かす {.badge-practice}
 
-- [通しのコード](#peek-qkv-full){.peek} を書き換えて、視線の表の変化を見る
+- [通しのコード](#peek-qkv-full){.peek} を書き換えて、attention weight の変化を見る
 
 ::: {.tweak}
 | 変えること | 何が起きるか |
 |--|--|
 | `Wq` を `np.eye(2)`（単位行列）に | 探しものが埋め込みそのままになる。表はどう動く？ |
-| `Wv` を `np.zeros((2, 2))` に | 視線はそのままなのに、出力だけ全部ゼロになる — QK と V の分業を確認 |
-| スコアを `* 10` してから softmax | 視線が一極集中する（スケーリングの逆実験） |
+| `Wv` を `np.zeros((2, 2))` に | 重みはそのままなのに、出力だけ全部ゼロになる — QK と V の分業を確認 |
+| スコアを `* 10` してから softmax | 重みが一極集中する（スケーリングの逆実験） |
 :::
 
 ::: {.callout-tip title="ここで観察"}
-- **視線（どこを見るか）は Q と K だけ**で決まり、**運ばれる中身は V だけ**が決める。この分業が attention の設計の核心
+- **attention weight（どこを見るか）は Q と K だけ**で決まり、**運ばれる中身は V だけ**が決める。この分業が attention の設計の核心
 :::
 
 
@@ -267,7 +267,7 @@ print(sa(x).shape)
 - Q（探しもの）・K（名札）・V（中身）は、埋め込みに**行列を1枚ずつ**掛けて作る — その行列が学習される
 - 全ペアの関連度は `Q @ K.T` 一撃。$\sqrt{d}$ で膨らみを補正してから softmax
 - $\mathrm{softmax}(QK^\top / \sqrt{d})\, V$ — 行列積2回＋softmax。もう読める
-- 出力は文字ごとに1本の「視線済みベクトル」。自分たちで自分たちを見るので**自己注意**
+- 出力は文字ごとに1本の文脈つきベクトル。自分たちで自分たちを見るので **self-attention**
 
 ::: {.small}
 **現在の設計図**　埋め込み → Q・K・V → ==$QK^\top / \sqrt{d}$ → softmax → $V$==
@@ -288,12 +288,12 @@ print(sa(x).shape)
 $T = 5$ 文字、埋め込み $d = 8$、`head_size` $= 4$ のとき、次の行列の形（行数×列数）をそれぞれ答えよ。
 
 1. $Q$、$K$、$V$
-2. $QK^\top$（視線の表）
+2. $QK^\top$（関連度の表）
 3. 出力 $\mathrm{softmax}(QK^\top/\sqrt{d})\,V$
 
 `SelfAttention` の `forward` に `print(q.shape)` などを差し込んで検算せよ。
 
-### 問題2：視線の表の行の合計
+### 問題2：attention weight を行ごとに合計する
 
 本編の「通しで動かす」コードで、`weights` の**各行の合計**を計算して1になることを確かめよ。列の合計はどうか。1にならないのはなぜか、1行で説明せよ。
 
@@ -307,7 +307,7 @@ $T = 5$ 文字、埋め込み $d = 8$、`head_size` $= 4$ のとき、次の行�
 import numpy as np
 import torch
 
-# 問題1: Q,K,V は 5×4 / 視線の表は 5×5 / 出力は 5×4
+# 問題1: Q,K,V は 5×4 / QKᵀ は 5×5 / 出力は 5×4
 torch.manual_seed(0)
 sa2 = SelfAttention(n_embd=8, head_size=4)
 x = torch.randn(5, 8)
@@ -326,5 +326,5 @@ Wv = np.array([[1.0, 0.0], [0.0, 1.0]])
 weights = softmax_rows((X @ Wq) @ (X @ Wk).T / np.sqrt(2))
 print("行の合計:", weights.sum(axis=1).round(3))
 print("列の合計:", weights.sum(axis=0).round(3))
-# softmax は行ごとに掛けた（見る側ごとに視線を100%配分）。列＝「見られた合計」は自由
+# softmax は行ごとに掛けた（見る側ごとに重みの合計が1）。列＝「見られた合計」は自由
 ```
