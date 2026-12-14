@@ -12,11 +12,12 @@
    them are redrawn in the .net-lit and .net-flow paths. Every edge runs left
    to right, so the dashes of .net-flow travel in the direction of a forward
    pass. Under the stacked phone layout custom.css hides the SVG, no geometry
-   is kept, and nothing fires. */
+   is kept, and nothing fires. With `network-lines: attention` the lines
+   mean something else and attention-ui.js draws them instead. */
 (function () {
   'use strict';
 
-  var roots = document.querySelectorAll('.lectures.network');
+  var roots = document.querySelectorAll('.lectures.network:not(.attention)');
   if (!roots.length) return;
 
   var SVG_NS = 'http://www.w3.org/2000/svg';

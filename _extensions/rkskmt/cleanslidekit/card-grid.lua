@@ -63,6 +63,13 @@ local LAYOUTS = {cards = true, ruled = true, network = true}
 local CLASS_LAYOUTS = {"ruled", "network"}
 local layout = nil
 
+-- `network-lines` sets what the lines of the network layout stand for:
+-- `full` (the default) joins every node to every node of the next layer,
+-- `attention` joins each lecture to every lecture before it, weighted
+-- (attention-ui.js). The latter adds `.attention` to the `.lectures`.
+local NETWORK_LINES = {full = true, attention = true}
+local network_lines = "full"
+
 -- The look of a layout, set by metadata keys and passed to custom.css as
 -- custom properties of the same names. Unset, custom.css keeps its default.
 -- With `ink`, the text drawn on that colour is black or white, whichever
@@ -128,6 +135,14 @@ local function read_meta(meta)
       stop("lecture-index must be cards, ruled or network, got: " .. name)
     end
     layout = name
+  end
+  local lines = meta["network-lines"]
+  if lines ~= nil then
+    local name = pandoc.utils.stringify(lines)
+    if not NETWORK_LINES[name] then
+      stop("network-lines must be full or attention, got: " .. name)
+    end
+    network_lines = name
   end
   for name, settings in pairs(SETTINGS) do
     local css = ""
@@ -215,6 +230,9 @@ function Div(el)
     el.content = pandoc.Blocks(groups)
     if active == "network" then
       el.attributes["style"] = "--net-layers:" .. count_layers(groups)
+      if network_lines == "attention" and not has_class(el, "attention") then
+        el.classes:insert("attention")
+      end
     end
     local css = layout_css[active]
     if css ~= "" then

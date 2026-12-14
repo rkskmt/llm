@@ -1,6 +1,6 @@
 title: CleanSlideKit RevealJS
 author: rkskmt
-version: 1.17.3
+version: 1.18.0
 quarto-required: ">=1.4.0"
 contributes:
   formats:
@@ -41,6 +41,7 @@ contributes:
         - badge-ui.js
         - toc-ui.js
         - network-ui.js
+        - attention-ui.js
         - double-struck.js
         - double-struck.woff2
       include-in-header:
@@ -108,6 +109,7 @@ contributes:
           <script src="badge-ui.js" defer></script>
           <script src="toc-ui.js" defer></script>
           <script src="network-ui.js" defer></script>
+          <script src="attention-ui.js" defer></script>
       # Self-contained Lua filters. d2 and lightbox are intentionally NOT here:
       # they are separate extensions (see README) and would hard-fail rendering
       # if listed but not installed. Add them in your own _quarto.yml if wanted.
