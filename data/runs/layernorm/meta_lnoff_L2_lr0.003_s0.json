@@ -1,0 +1,13 @@
+{
+ "status": "ok",
+ "iters_done": 2000,
+ "total_sec": 1647.0,
+ "ln": "off",
+ "layers": 2,
+ "lr": 0.003,
+ "seed": 0,
+ "batch": 32,
+ "n_embd": 96,
+ "n_head": 4,
+ "block_size": 64
+}
