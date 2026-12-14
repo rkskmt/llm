@@ -255,7 +255,7 @@ C -> D: "予測 → 「あ」を抽選 → 末尾に足す"
 
 - **勾配降下法**と学習率
 - **交差エントロピー**：分類の損失
-- **backprop**：NumPy で書いた `backward` と同じ計算を、この講義では PyTorch の `loss.backward()` が行う
+- **backprop**：損失から逆向きにたどって、すべてのパラメータの勾配を計算する方法（この講義では PyTorch の `loss.backward()` が行う）
 - **過学習**と、訓練データ（train）と検証データ（val）の分割
 - **学習ループ**：`forward` → `backward` → `update` の繰り返し
 

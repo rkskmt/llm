@@ -359,7 +359,7 @@ plt.show()
 ![](data/runs/frozen/mlp-lm-frz-ctx-sweep-1.png){fig-align="center"}
 
 ::: {.fragment}
-- train は下がり続けるが、**val は途中から上がる**（多項式の次数を上げすぎたときと同じ形）
+- train は下がり続けるが、**val は途中から上がる**
 :::
 
 
