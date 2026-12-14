@@ -1,7 +1,7 @@
-# Exports precomputed activations of the trained checkpoint (ckpt_best.pt)
+# Exports precomputed activations of the trained checkpoint (ckpt_best.npz)
 # for the interactive model explorer (explorer/index.html).
 #
-# For each preset sentence it walks the forward pass exactly like gpt.GPT
+# For each preset sentence it runs the forward pass of gpt.GPT layer by layer
 # and dumps every stage (embeddings, per-head q/k/v/attention, residuals,
 # FFN, final logits top-k) as rounded floats.
 #
@@ -10,9 +10,9 @@
 from pathlib import Path
 import json
 
-import torch
-import torch.nn.functional as F
+import numpy as np
 
+import gpt
 from inspect_attention import load_model
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,35 +25,27 @@ PRESETS = [
 
 
 def r(t, nd=3):
-    """Tensor -> nested lists rounded to nd decimals."""
+    """Array -> nested lists rounded to nd decimals."""
     return [[round(float(v), nd) for v in row] for row in t]
 
 
-@torch.no_grad()
 def trace(model, chars, stoi, text):
-    idx = torch.tensor([[stoi[c] for c in text]])
+    idx = np.array([[stoi[c] for c in text]])
     T = idx.shape[1]
-    te = model.tok_emb(idx)[0]
-    pe = model.pos_emb(torch.arange(T))
-    x = (te + pe).unsqueeze(0)
+    te = model.tok_emb.forward(idx)[0]
+    pe = model.pos_emb.forward(np.arange(T))
+    x = (te + pe)[None]
 
     blocks = []
     for block in model.blocks:
-        h_in = block.ln1(x)
-        heads = []
-        for head in block.sa.heads:
-            q, k, v = head.query(h_in), head.key(h_in), head.value(h_in)
-            w = q @ k.transpose(-2, -1) / (k.shape[-1] ** 0.5)
-            w = w.masked_fill(head.tril[:T, :T] == 0, float("-inf"))
-            w = F.softmax(w, dim=-1)
-            heads.append({
-                "q": r(q[0]), "k": r(k[0]), "v": r(v[0]),
-                "attn": r(w[0], 4), "out": r((w @ v)[0]),
-            })
-        sa_out = block.sa(h_in)
+        h_in = block.ln1.forward(x)
+        sa_out = block.sa.forward(h_in)      # each Head keeps its q, k, v and weights w
+        heads = [{"q": r(h.q[0]), "k": r(h.k[0]), "v": r(h.v[0]),
+                  "attn": r(h.w[0], 4), "out": r((h.w @ h.v)[0])}
+                 for h in block.sa.heads]
         res1 = x + sa_out
-        ln2 = block.ln2(res1)
-        ffn_out = block.ff(ln2)
+        ln2 = block.ln2.forward(res1)
+        ffn_out = block.ff.forward(ln2)
         res2 = res1 + ffn_out
         blocks.append({
             "ln1": r(h_in[0]), "heads": heads, "sa_out": r(sa_out[0]),
@@ -62,13 +54,11 @@ def trace(model, chars, stoi, text):
         })
         x = res2
 
-    ln_f = model.ln_f(x)
-    logits = model.head(ln_f)[0]                      # (T, V)
-    probs = F.softmax(logits, dim=-1)
-    topp, topi = probs.topk(8, dim=-1)
-    top = [[{"ch": chars[i], "p": round(float(p), 4)}
-            for p, i in zip(prow.tolist(), irow.tolist())]
-           for prow, irow in zip(topp, topi)]
+    ln_f = model.ln_f.forward(x)
+    probs = gpt.softmax(model.head.forward(ln_f)[0])   # (T, V)
+    topi = np.argsort(probs, axis=-1)[:, ::-1][:, :8]
+    top = [[{"ch": chars[i], "p": round(float(probs[t, i]), 4)} for i in topi[t]]
+           for t in range(T)]
 
     return {
         "text": text,
@@ -82,10 +72,10 @@ def trace(model, chars, stoi, text):
 
 
 def main():
-    torch.set_num_threads(1)
     model, chars, stoi = load_model()
-    cfg = {"n_embd": 96, "n_head": 4, "n_layer": 2, "head_size": 24,
-           "vocab_size": len(chars)}
+    n_embd, n_head = model.tok_emb.W.shape[1], len(model.blocks[0].sa.heads)
+    cfg = {"n_embd": n_embd, "n_head": n_head, "n_layer": len(model.blocks),
+           "head_size": n_embd // n_head, "vocab_size": len(chars)}
     data = {"cfg": cfg, "presets": [trace(model, chars, stoi, t) for t in PRESETS]}
 
     corpus = (ROOT / "data" / "neko.txt").read_text(encoding="utf-8")

@@ -58,4 +58,4 @@ quarto publish gh-pages --id gh-pages --no-render  # 今ある _site/ を GitHub
 
 ## 参照実装
 
-`tools/refimpl/` に講義全体の到達点である文字レベルGPT（PyTorch）一式がある。スライドに載せる数値・観察はすべてここでの実測に基づく（詳細は `doc/course-arc.md`）。
+`tools/refimpl/` に講義全体の到達点である文字レベルGPT（NumPy、逆伝播も手書き）一式がある。スライドに載せる数値・観察はすべてここでの実測に基づく（詳細は `doc/course-arc.md`）。

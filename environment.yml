@@ -15,8 +15,7 @@ dependencies:
   - seaborn
   - scipy
   - scikit-learn
-  - pytorch-cpu
-  - torchvision
+  - pytorch-cpu  # tools only: check_grad.py / bench.py compare with gpt_torch.py; the decks use NumPy
   - altair
   - vl-convert-python
   - plotly  # interactive embedding map (embeddings.qmd, plotly-iframe)
@@ -24,4 +23,4 @@ dependencies:
   - pip
   - pip:
       - japanize-matplotlib
-      - bertviz  # interactive attention head view (gpt-training); pulls transformers
+      - bertviz  # interactive attention head view (gpt-training, built by tools/refimpl/inspect_attention.py)

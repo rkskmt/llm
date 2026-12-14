@@ -13,10 +13,7 @@ subtitle: "残差接続と LayerNorm で GPT を組む"
 :::
 
 ::: {.fragment}
-- 上がらない。深くすると問題が2つ起きる
-  - ==勾配が入力側の層まで届かない==
-  - ==途中のベクトルの大きさがばらつく==
-- この回は、2つの対策を入れて GPT 全体を組む
+- 重ねたときに起きる問題を実験で確かめ、対策を入れてから GPT 全体を組む
 :::
 
 
@@ -27,53 +24,158 @@ subtitle: "残差接続と LayerNorm で GPT を組む"
 ```{python}
 #| echo: true
 #| code-fold: true
-#| code-summary: "これまでのクラス（Head / MultiHead / FeedForward）"
-import math
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+#| code-summary: "これまでのクラス（softmax / Linear / Embedding / ReLU / Head / MultiHead / FeedForward）"
+import numpy as np
 
-class Head(nn.Module):
+def softmax(s):
+    e = np.exp(s - s.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
+
+class Linear:
+    def __init__(self, n_in, n_out, bias=True):
+        k = 1 / np.sqrt(n_in)                      # 入力が多いほど小さな値から始める
+        self.W = np.random.uniform(-k, k, (n_in, n_out))
+        self.dW = np.zeros_like(self.W)
+        self.b = np.random.uniform(-k, k, n_out) if bias else None
+        self.db = np.zeros_like(self.b) if bias else None
+
+    def params(self):
+        return [(self.W, self.dW)] + ([(self.b, self.db)] if self.b is not None else [])
+
+    def forward(self, x):
+        self.x = x
+        y = x @ self.W
+        return y + self.b if self.b is not None else y
+
+    def backward(self, dy):
+        n_in, n_out = self.W.shape
+        self.dW[...] = self.x.reshape(-1, n_in).T @ dy.reshape(-1, n_out)
+        if self.b is not None:
+            self.db[...] = dy.reshape(-1, n_out).sum(axis=0)
+        return dy @ self.W.T
+
+class Embedding:
+    def __init__(self, n, d):
+        self.W = np.random.randn(n, d)
+        self.dW = np.zeros_like(self.W)
+
+    def params(self):
+        return [(self.W, self.dW)]
+
+    def forward(self, idx):
+        self.idx = idx
+        return self.W[idx]                          # 表引き
+
+    def backward(self, dy):
+        self.dW[...] = 0
+        np.add.at(self.dW, self.idx, dy)            # 引いた行にだけ勾配を足す
+
+class ReLU:
+    def params(self):
+        return []
+
+    def forward(self, x):
+        self.mask = x > 0
+        return x * self.mask
+
+    def backward(self, dy):
+        return dy * self.mask
+
+class Head:
     def __init__(self, n_embd, head_size, block_size):
-        super().__init__()
-        self.query = nn.Linear(n_embd, head_size, bias=False)
-        self.key = nn.Linear(n_embd, head_size, bias=False)
-        self.value = nn.Linear(n_embd, head_size, bias=False)
-        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+        self.query = Linear(n_embd, head_size, bias=False)
+        self.key   = Linear(n_embd, head_size, bias=False)
+        self.value = Linear(n_embd, head_size, bias=False)
+        self.tril = np.tril(np.ones((block_size, block_size), dtype=bool))
 
-    def forward(self, x):
-        B, T, C = x.shape
-        q, k = self.query(x), self.key(x)
-        w = q @ k.transpose(-2, -1) / math.sqrt(k.shape[-1])
-        w = w.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
-        w = F.softmax(w, dim=-1)
-        return w @ self.value(x)
+    def params(self):
+        return self.query.params() + self.key.params() + self.value.params()
 
-class MultiHead(nn.Module):
+    def forward(self, x):                          # x: (B, T, n_embd)
+        T = x.shape[1]
+        self.q, self.k, self.v = self.query.forward(x), self.key.forward(x), self.value.forward(x)
+        self.scale = 1 / np.sqrt(self.k.shape[-1])
+        s = self.q @ self.k.swapaxes(-1, -2) * self.scale          # 関連度
+        s = np.where(self.tril[:T, :T], s, -np.inf)                # 未来は見ない
+        self.w = softmax(s)                                        # 割合にする
+        return self.w @ self.v                                     # 重み付き平均
+
+    def backward(self, dout):
+        dw = dout @ self.v.swapaxes(-1, -2)
+        dv = self.w.swapaxes(-1, -2) @ dout
+        ds = self.w * (dw - (dw * self.w).sum(axis=-1, keepdims=True)) * self.scale
+        dq, dk = ds @ self.k, ds.swapaxes(-1, -2) @ self.q
+        return self.query.backward(dq) + self.key.backward(dk) + self.value.backward(dv)
+
+class MultiHead:
     def __init__(self, n_embd, n_head, block_size):
-        super().__init__()
-        head_size = n_embd // n_head
-        self.heads = nn.ModuleList(
-            Head(n_embd, head_size, block_size) for _ in range(n_head))
-        self.proj = nn.Linear(n_embd, n_embd)
+        self.head_size = n_embd // n_head          # 幅を等分する（合計は元の幅）
+        self.heads = [Head(n_embd, self.head_size, block_size) for _ in range(n_head)]
+        self.proj = Linear(n_embd, n_embd)         # つないだ結果を混ぜ直す
+
+    def params(self):
+        return [p for h in self.heads for p in h.params()] + self.proj.params()
 
     def forward(self, x):
-        return self.proj(torch.cat([h(x) for h in self.heads], dim=-1))
+        return self.proj.forward(np.concatenate([h.forward(x) for h in self.heads], axis=-1))
 
-class FeedForward(nn.Module):
+    def backward(self, dy):
+        dcat = self.proj.backward(dy)
+        hs = self.head_size
+        # つないだ勾配をヘッドごとに切り分け、各ヘッドが返す x への勾配を足す
+        return sum(h.backward(dcat[..., i * hs:(i + 1) * hs]) for i, h in enumerate(self.heads))
+
+class FeedForward:
     def __init__(self, n_embd):
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(n_embd, 4 * n_embd), nn.ReLU(), nn.Linear(4 * n_embd, n_embd))
+        self.l1 = Linear(n_embd, 4 * n_embd)       # 4倍の幅に広げる
+        self.relu = ReLU()
+        self.l2 = Linear(4 * n_embd, n_embd)       # 元の幅に戻す
+
+    def params(self):
+        return self.l1.params() + self.l2.params()
 
     def forward(self, x):
-        return self.net(x)
+        return self.l2.forward(self.relu.forward(self.l1.forward(x)))
+
+    def backward(self, dy):
+        return self.l1.backward(self.relu.backward(self.l2.backward(dy)))
 ```
+
+
+## 重ねた層の勾配 {#peek-depth-grad}
+
+- `Linear(16, 16)` と ReLU の組を重ね、入力側にどれだけ勾配が届くかを測る
+- 損失は出力の合計とする（出力への勾配はすべて1）
+
+```{python}
+#| echo: true
+np.random.seed(0)
+layers = [(Linear(16, 16), ReLU()) for _ in range(10)]
+x = np.random.randn(1, 16)
+
+def input_grad(n, residual):
+    h = x
+    for lin, act in layers[:n]:                    # 順伝播
+        out = act.forward(lin.forward(h))
+        h = h + out if residual else out
+    dh = np.ones_like(h)                           # 損失 = 出力の合計
+    for lin, act in reversed(layers[:n]):          # 逆伝播
+        d = lin.backward(act.backward(dh))
+        dh = dh + d if residual else d
+    return np.abs(dh).mean()
+
+for n in [1, 2, 4, 6, 8, 10]:
+    print(f"{n:2d}段：入力側の勾配 {input_grad(n, residual=False):.1e}")
+```
+
+::: {.callout-note title="結果"}
+- 段を重ねるごとに、入力側の勾配がほぼ同じ割合で小さくなる
+:::
 
 
 ## 勾配消失（[Vanishing Gradient]{.en}） {#peek-backprop}
 
-- **勾配**：各パラメータを動かすと損失がどう変わるか（`loss.backward()` が計算する）
+- **勾配**：各パラメータを動かすと損失がどう変わるか（`backward` で計算する）
 - 深いネットワークは変換の連なりで、==入力側の勾配は、途中の各層の傾きの積==になる（連鎖律、[chain rule]{.en}）
 
 $$
@@ -82,6 +184,7 @@ $$
 
 - 例：どの層も傾きが 0.5 なら、3段で $0.5^3 = 0.125$、**10段で $0.5^{10} \approx 0.001$**
 - **勾配消失**（[vanishing gradient]{.en}）：1より小さい傾きが続き、==入力側の層の勾配が小さくなりすぎて==学習が進まないこと
+- 前のスライドの層は、初期値のままでは1段あたりの傾きが1より小さい
 
 
 ## 残差接続（[Residual Connection]{.en}）
@@ -92,9 +195,9 @@ $$
 x \leftarrow x + f(x)
 $$
 
-- 出力は、元の $x$ に層の出力 $f(x)$ を足したもの
-  - 足し算の微分は1なので、勾配は $f$ を通らずに**そのまま**入力側へ届く
-- **残差接続**（[residual connection]{.en}）：$x + f(x)$ の形の接続（コードは `x + f(x)`）
+- **残差接続**（[residual connection]{.en}）：$x + f(x)$ の形の接続
+- 逆伝播では、足し算の両側に同じ勾配が流れる
+  - 出力への勾配が**そのまま** $x$ に届き、そこに $f$ を通って戻った勾配が足される（コードの `dh = dh + d`）
 
 ```{.d2 sketch="true" width="60%"}
 direction: right
@@ -105,44 +208,99 @@ X -> F -> P
 X -> P: 残差接続
 ```
 
-- 各段は、元の情報に**修正を足す**働きをする（深くしても学習が進みやすい）
+```{python}
+#| echo: true
+print(f"残差接続なし（10段）：{input_grad(10, residual=False):.1e}")
+print(f"残差接続あり（10段）：{input_grad(10, residual=True):.1e}")
+```
+
+- 各段は、元の情報に**修正を足す**働きをする
+
+
+## 入力の大きさと attention の重み
+
+- 重ねた段の出力を足していくと、途中のベクトルの大きさは段ごとに変わる
+- 1つの `Head` に、同じ入力を大きさだけ変えて入れる
+
+```{python}
+#| echo: true
+np.random.seed(0)
+head = Head(n_embd=96, head_size=24, block_size=64)
+x = np.random.randn(1, 64, 96)
+
+for c in [1, 2, 4, 8]:
+    head.forward(c * x)
+    top = head.w[0, 8:].max(axis=-1).mean()        # 9文字目以降の行の、いちばん大きい重みの平均
+    print(f"入力 ×{c}：1文字への重み {top:.2f}")
+```
+
+::: {.callout-note title="結果"}
+- 入力を大きくするほど、重みが1文字に集中する
+  - 同じ文でも、ベクトルの大きさで attention weight が変わる
+:::
 
 
 ## LayerNorm（[Layer Normalization]{.en}）
 
-- 深くすると途中のベクトルの大きさがばらつき、学習が不安定になる
 - 対策2：各位置のベクトルを**平均0・標準偏差1**にそろえる層を、attention と FFN の直前に置く
 
 ```{python}
 #| echo: true
-import torch
-import torch.nn as nn
+class LayerNorm:
+    def __init__(self, d, eps=1e-5):
+        self.gamma, self.beta = np.ones(d), np.zeros(d)
+        self.dgamma, self.dbeta = np.zeros(d), np.zeros(d)
+        self.eps = eps
 
-torch.manual_seed(0)
-x = torch.randn(2, 5, 96) * 7 + 3          # 平均3・標準偏差7のベクトル
-ln = nn.LayerNorm(96)
-y = ln(x)
-print(f"before: mean {x.mean():.2f} / std {x.std():.2f}")
-print(f"after : mean {y.mean():.2f} / std {y.std():.2f}")
-```
+    def params(self):
+        return [(self.gamma, self.dgamma), (self.beta, self.dbeta)]
 
-```{python}
-#| echo: false
-# reuse kernel state: x, y from the cell above
-import japanize_matplotlib
-import matplotlib.pyplot as plt
+    def forward(self, x):
+        mu = x.mean(axis=-1, keepdims=True)
+        self.sigma = np.sqrt(x.var(axis=-1, keepdims=True) + self.eps)
+        self.xh = (x - mu) / self.sigma             # 平均0・標準偏差1
+        return self.gamma * self.xh + self.beta
 
-fig, axes = plt.subplots(1, 2, figsize=(8.8, 2.6), sharey=True)
-axes[0].hist(x.flatten().numpy(), bins=40, color="#f5b041")
-axes[0].set_title("before：大きさがばらばら", fontsize=11)
-axes[1].hist(y.detach().flatten().numpy(), bins=40, color="#5dade2")
-axes[1].set_title("after：平均0・標準偏差1", fontsize=11)
-plt.tight_layout()
-plt.show()
+    def backward(self, dy):
+        d = dy.shape[-1]
+        self.dgamma[...] = (dy * self.xh).reshape(-1, d).sum(axis=0)
+        self.dbeta[...] = dy.reshape(-1, d).sum(axis=0)
+        g = dy * self.gamma
+        return (g - g.mean(axis=-1, keepdims=True)
+                - self.xh * (g * self.xh).mean(axis=-1, keepdims=True)) / self.sigma
 ```
 
 - **LayerNorm**（[layer normalization]{.en}）：ベクトルを平均0・標準偏差1にそろえる**標準化**（テストの素点を偏差値に直すのと同じ考え方）
-- 学習するパラメータは、そろえたあとに掛ける値と足す値（γ・β）だけ
+- 学習するパラメータは、そろえたあとに掛ける値と足す値（`gamma`・`beta`）だけ
+- 逆伝播の式の導出は[（参考）](#peek-ln-backward){.peek}
+
+
+## LayerNorm を通した入力
+
+```{python}
+#| echo: true
+ln = LayerNorm(96)
+for c in [1, 2, 4, 8]:
+    head.forward(ln.forward(c * x))
+    top = head.w[0, 8:].max(axis=-1).mean()
+    print(f"入力 ×{c}：1文字への重み {top:.2f}")
+```
+
+::: {.callout-note title="結果"}
+- LayerNorm を通すと、入力の大きさによらず重みは同じになる
+:::
+
+
+
+## LayerNorm を外した GPT
+
+- GPT を LayerNorm ありとなしで訓練し、比べた（講義の設定、乱数を変えて3回）
+
+::: {.callout-note title="結果"}
+- 外すと、後ろの層ほど途中のベクトルが大きくなり、attention の重みが1文字に集中した
+- 検証データの損失は、3回とも外したほうが悪かった
+- 外しても、学習が止まることはなかった
+:::
 
 
 ## Transformer ブロック
@@ -153,18 +311,24 @@ plt.show()
 ::: {.column width="55%"}
 ```{python}
 #| echo: true
-class Block(nn.Module):
+class Block:
     def __init__(self, n_embd, n_head, block_size):
-        super().__init__()
         self.sa = MultiHead(n_embd, n_head, block_size)
         self.ff = FeedForward(n_embd)
-        self.ln1 = nn.LayerNorm(n_embd)
-        self.ln2 = nn.LayerNorm(n_embd)
+        self.ln1, self.ln2 = LayerNorm(n_embd), LayerNorm(n_embd)
+
+    def params(self):
+        return self.sa.params() + self.ff.params() + self.ln1.params() + self.ln2.params()
 
     def forward(self, x):
-        x = x + self.sa(self.ln1(x))   # LayerNorm → attention → 残差接続
-        x = x + self.ff(self.ln2(x))   # LayerNorm → FFN → 残差接続
+        x = x + self.sa.forward(self.ln1.forward(x))   # LayerNorm → attention → 残差接続
+        x = x + self.ff.forward(self.ln2.forward(x))   # LayerNorm → FFN → 残差接続
         return x
+
+    def backward(self, dy):
+        dy = dy + self.ln2.backward(self.ff.backward(dy))   # 残差接続：勾配を足す
+        dy = dy + self.ln1.backward(self.sa.backward(dy))
+        return dy
 ```
 :::
 ::: {.column width="45%"}
@@ -204,31 +368,45 @@ A -> E -> B1 -> B2 -> LN -> H -> O
 
 ```{python}
 #| echo: true
-class GPT(nn.Module):
+class GPT:
     def __init__(self, vocab_size, n_embd, n_head, n_layer, block_size):
-        super().__init__()
         self.block_size = block_size
-        self.tok_emb = nn.Embedding(vocab_size, n_embd)   # 文字の埋め込み
-        self.pos_emb = nn.Embedding(block_size, n_embd)   # 位置の埋め込み
-        self.blocks = nn.Sequential(
-            *[Block(n_embd, n_head, block_size) for _ in range(n_layer)])
-        self.ln_f = nn.LayerNorm(n_embd)
-        self.head = nn.Linear(n_embd, vocab_size)         # 語彙スコアに戻す
+        self.tok_emb = Embedding(vocab_size, n_embd)      # 文字の埋め込み
+        self.pos_emb = Embedding(block_size, n_embd)      # 位置の埋め込み
+        self.blocks = [Block(n_embd, n_head, block_size) for _ in range(n_layer)]
+        self.ln_f = LayerNorm(n_embd)
+        self.head = Linear(n_embd, vocab_size)            # 語彙スコアに戻す
+
+    def params(self):
+        return (self.tok_emb.params() + self.pos_emb.params()
+                + [p for b in self.blocks for p in b.params()]
+                + self.ln_f.params() + self.head.params())
 
     def forward(self, idx):                               # idx: (B, T) 文字番号
         B, T = idx.shape
-        x = self.tok_emb(idx) + self.pos_emb(torch.arange(T))
-        x = self.blocks(x)
-        return self.head(self.ln_f(x))                    # (B, T, vocab) ロジット
+        x = self.tok_emb.forward(idx) + self.pos_emb.forward(np.arange(T))
+        for b in self.blocks:
+            x = b.forward(x)
+        return self.head.forward(self.ln_f.forward(x))    # (B, T, vocab) のスコア
 
+    def backward(self, dlogits):
+        dx = self.ln_f.backward(self.head.backward(dlogits))
+        for b in reversed(self.blocks):
+            dx = b.backward(dx)
+        self.tok_emb.backward(dx)
+        self.pos_emb.backward(dx.sum(axis=0))             # 位置の表はバッチの全文で共有
+
+np.random.seed(0)
 model = GPT(vocab_size=3045, n_embd=96, n_head=4, n_layer=2, block_size=64)
-logits = model(torch.randint(3045, (2, 10)))              # 2文・各10文字で試す
+logits = model.forward(np.random.randint(3045, size=(2, 10)))   # 2文・各10文字で試す
 print(logits.shape)
-print(f"パラメータ数: {sum(p.numel() for p in model.parameters()):,}")
+print(f"パラメータ数: {sum(p.size for p, _ in model.params()):,}")
 ```
 
 - 入力は文字番号の列、出力は**全位置の次の1文字のスコア**（バイグラムと同じ）
 - 語彙は3,045（『吾輩は猫である』の語彙）
+- `backward` は最後の層から逆順にたどる
+  - 位置の埋め込みはバッチのすべての文で同じ表を使うので、勾配をバッチの方向に足す
 
 
 ## パラメータの内訳 {#peek-param-breakdown}
@@ -236,12 +414,11 @@ print(f"パラメータ数: {sum(p.numel() for p in model.parameters()):,}")
 ```{python}
 #| echo: true
 #| output-location: fragment
-parts = {"埋め込み（文字+位置）": [model.tok_emb, model.pos_emb],
-         "ブロック×2": [model.blocks],
-         "最後の語彙スコア": [model.head]}
-for name, mods in parts.items():
-    n = sum(p.numel() for m in mods for p in m.parameters())
-    print(f"{name:12s}: {n:8,d}")
+parts = {"埋め込み（文字+位置）": model.tok_emb.params() + model.pos_emb.params(),
+         "ブロック×2": [p for b in model.blocks for p in b.params()],
+         "最後の語彙スコア": model.head.params()}
+for name, ps in parts.items():
+    print(f"{name:12s}: {sum(p.size for p, _ in ps):8,d}")
 ```
 
 ::: {.fragment}
@@ -300,8 +477,10 @@ for name, mods in parts.items():
 
 ## まとめ
 
-- 深くしたときの問題は2つ：勾配消失（傾きの積で小さくなる）と、ベクトルの大きさのばらつき
-- **残差接続**：$x + f(x)$ で、勾配を入力側まで届ける
+- 段を重ねたときの問題
+  - 勾配消失：入力側の勾配が、各層の傾きの積で小さくなる
+  - ベクトルの大きさが変わると、attention の重みが偏る
+- **残差接続**：$x + f(x)$ で、勾配を入力側までそのまま届ける（逆伝播は勾配の足し算）
 - **LayerNorm**：attention と FFN の前でベクトルの大きさをそろえる
 - ブロック：LayerNorm → attention → 残差接続、LayerNorm → FFN → 残差接続
   - 入力と出力の形が同じなので、何段でも重ねられる
@@ -316,13 +495,13 @@ for name, mods in parts.items():
 
 以下の問題を**Pythonコード**で解け。
 
-### 問題1：残差接続と勾配
+### 問題1：初期値と勾配消失
 
-残差接続の有無で、入力に届く勾配がどう変わるかを確かめよ。
+[重ねた層の勾配](#peek-depth-grad){.peek}の実験で、`Linear` の重みの範囲を広げると、残差接続なしの勾配はどうなるか。
 
-1. `f = nn.Sequential(nn.Linear(16, 16), nn.ReLU())` を10個作り、`x = torch.randn(1, 16, requires_grad=True)` を用意
-2. **残差なし**（`x` に順に `f` を適用）と**残差あり**（`x + f(x)` を繰り返す）の2通りで出力の合計を `backward()`
-3. `x.grad.abs().mean()` を両方表示して比べる
+1. `layers` を作った直後に、各 `Linear` の `W` を $\sqrt{6}$ 倍する（`lin.W *= np.sqrt(6)`）
+2. 1〜10段の、残差接続なしの入力側の勾配を表示する
+3. 勾配が消えるかどうかと、その理由を1行で書く
 
 ### 問題2：語彙の大きさとパラメータの数
 
@@ -335,38 +514,39 @@ for name, mods in parts.items():
 #| echo: true
 #| code-fold: true
 #| code-summary: "解答例を見る"
-import torch
-import torch.nn as nn
-
 # 問題1
-torch.manual_seed(0)
-layers = [nn.Sequential(nn.Linear(16, 16), nn.ReLU()) for _ in range(10)]
-
-x1 = torch.randn(1, 16, requires_grad=True)
-h = x1
-for f in layers:
-    h = f(h)              # 残差なし
-h.sum().backward()
-
-x2 = x1.detach().clone().requires_grad_(True)
-h = x2
-for f in layers:
-    h = h + f(h)          # 残差あり
-h.sum().backward()
-
-print(f"残差なしの入口勾配: {x1.grad.abs().mean():.6f}")
-print(f"残差ありの入口勾配: {x2.grad.abs().mean():.6f}")
+np.random.seed(0)
+layers = [(Linear(16, 16), ReLU()) for _ in range(10)]
+x = np.random.randn(1, 16)
+for lin, _ in layers:
+    lin.W *= np.sqrt(6)                    # 重みの範囲を √6 倍に広げる
+for n in [1, 2, 4, 6, 8, 10]:
+    print(f"{n:2d}段：入力側の勾配 {input_grad(n, residual=False):.2f}")
 
 # 問題2
 for v in [3045, 65]:
     m = GPT(vocab_size=v, n_embd=96, n_head=4, n_layer=2, block_size=64)
-    n_emb = m.tok_emb.weight.numel() + sum(p.numel() for p in m.head.parameters())
-    print(f"vocab {v:5d}: 全体 {sum(p.numel() for p in m.parameters()):8,d}"
-          f"（うち語彙まわり {n_emb:7,d}）")
+    n_vocab = sum(p.size for p, _ in m.tok_emb.params() + m.head.params())
+    print(f"vocab {v:5d}: 全体 {sum(p.size for p, _ in m.params()):8,d}"
+          f"（うち語彙まわり {n_vocab:7,d}）")
 ```
 
-- 問題1：残差接続がない場合、10段で入力側の勾配はとても小さくなる（[勾配消失](#peek-backprop){.peek}）
-  - 残差接続がある場合、入力側まで大きいまま届く
+- 問題1：勾配は10段でも小さくならない
+  - 1段あたりの傾きが1に近くなるため（[勾配消失](#peek-backprop){.peek}は、1より小さい傾きが続くと起きる）
 - 問題2：ブロックは同じでも、全体のパラメータ数は大きく違う
   - **語彙が大きいほど、埋め込みと語彙スコアのパラメータが増える**
   - 実際の LLM が文字ではなくサブワード（BPE）を使う理由の1つ
+
+
+## （参考）LayerNorm の逆伝播の式 {#peek-ln-backward}
+
+- 1つの位置のベクトル $x_1, \dots, x_d$ について、$\hat{x}_i = (x_i - \mu)/\sigma$（$\mu$ は平均、$\sigma$ は標準偏差）
+- $\mu$ と $\sigma$ も $x$ から計算するので、$x_j$ を動かすとすべての $\hat{x}_i$ が動く
+- $\hat{x}$ への勾配を $g_i$ とすると
+
+$$
+\frac{\partial L}{\partial x_j} = \frac{1}{\sigma}\Big(g_j - \frac{1}{d}\sum_i g_i - \hat{x}_j\,\frac{1}{d}\sum_i g_i\,\hat{x}_i\Big)
+$$
+
+- 第2項は平均を引いた分、第3項は標準偏差で割った分から来る
+- コードの `(g - g.mean(...) - xh * (g * xh).mean(...)) / sigma` は、この式をそのまま計算したもの

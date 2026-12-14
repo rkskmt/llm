@@ -6,26 +6,24 @@
 
 from pathlib import Path
 
-import torch
+import numpy as np
+from threadpoolctl import threadpool_limits
 
-from gpt import GPT
+import gpt
 
 ROOT = Path(__file__).resolve().parents[2]
 RUN = ROOT / "data" / "runs" / "neko"
 
 
 def load(tag):
-    blob = torch.load(RUN / f"ckpt_{tag}.pt", weights_only=True)
-    model = GPT(vocab_size=len(blob["vocab"]), **blob["cfg"])
-    model.load_state_dict(blob["state_dict"])
-    model.eval()
-    return model, blob["vocab"]
+    model, vocab, _ = gpt.load(RUN / f"ckpt_{tag}.npz")
+    return model, vocab
 
 
 def gen(model, vocab, prompt, n, temperature, top_k, seed):
     stoi = {c: i for i, c in enumerate(vocab)}
-    torch.manual_seed(seed)
-    idx = torch.tensor([[stoi[c] for c in prompt]])
+    np.random.seed(seed)
+    idx = np.array([[stoi[c] for c in prompt]])
     out = model.generate(idx, n, temperature=temperature, top_k=top_k)
     return "".join(vocab[i] for i in out[0].tolist())[len(prompt):]
 
@@ -43,7 +41,6 @@ def longest_overlap(s, corpus):
 
 
 def main():
-    torch.set_num_threads(1)
     corpus = (ROOT / "data" / "neko.txt").read_text(encoding="utf-8")
 
     print("== best (early-stop) ckpt: opening-passage candidates ==")
@@ -66,4 +63,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with threadpool_limits(limits=1):
+        main()

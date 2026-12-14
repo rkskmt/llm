@@ -34,54 +34,6 @@ subtitle: "勾配降下法で確率表を学習する"
 - 訓練データ：(いまの文字, 次の文字) の組が**11,428組**
 
 
-## PyTorch
-
-- この回から **PyTorch** を使う
-- **tensor**：PyTorch の配列（作り方も演算も NumPy の配列とほぼ同じ）
-
-```{python}
-#| echo: true
-import torch
-
-a = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
-b = torch.tensor([10.0, 100.0])
-print(a.shape)          # 形の確認も同じ
-print(a @ b)            # 行列×ベクトルも @
-```
-
-- ここまでは NumPy と==書き方が違うだけ==
-- NumPy にない機能：自動微分
-
-
-## 自動微分（[Autograd]{.en}） {#peek-autograd}
-
-- tensor は==どう計算されたかを記録する==ので、結果を入力で微分した値を自動で計算できる
-
-```{python}
-#| echo: true
-import torch
-
-x = torch.tensor(3.0, requires_grad=True)   # 微分を計算する対象にする
-y = x ** 2                                   # y = x²
-y.backward()                                 # y を x で微分する
-print(x.grad)                                # dy/dx = 2x = 6
-```
-
-```{.d2 sketch="true" width="80%"}
-direction: right
-X: "x = 3.0\n(requires_grad)" { style.fill: "#e1f5ff" }
-OP: "2乗" { shape: hexagon; style.fill: "#fff4e1" }
-Y: "y = 9.0" { style.fill: "#d5f5e3" }
-X -> OP: forward
-OP -> Y
-Y -> X: "backward：傾き 6.0" { style.stroke-dash: 3 }
-```
-
-- forward のたびに計算の記録（**計算グラフ**）が残り、`backward()` は==記録を逆向きにたどって==微分を計算する
-- **autograd**（自動微分）：微分の式 $2x$ を与えなくても、**6.0** を計算する仕組み
-- 何万個のパラメータから計算した損失でも、`backward()` で**すべてのパラメータの勾配**が求まる
-
-
 ## one-hot ベクトル
 
 - モデルに入れるために、文字番号を75次元のベクトルにする
@@ -89,11 +41,10 @@ Y -> X: "backward：傾き 6.0" { style.stroke-dash: 3 }
 
 ```{python}
 #| echo: true
-import torch
-import torch.nn.functional as F
+import numpy as np
 
-x = torch.tensor([2, 0])                      # 文字番号 2 と 0
-X = F.one_hot(x, num_classes=75).float()
+x = np.array([2, 0])                          # 文字番号 2 と 0
+X = np.eye(75)[x]                             # 単位行列の2行目と0行目
 print(X.shape)
 print(X[0, :6], "...")                        # 2番の位置だけ 1
 print(X[1, :6], "...")                        # 0番の位置だけ 1
@@ -139,12 +90,13 @@ $$
 
 ```{python}
 #| echo: true
-import torch
-import torch.nn.functional as F
+def softmax(s):
+    e = np.exp(s - s.max(axis=-1, keepdims=True))   # 最大値を引いても結果は同じ（大きな値で溢れない）
+    return e / e.sum(axis=-1, keepdims=True)        # 行ごと（最後の軸）に合計1
 
-s = torch.tensor([2.0, 1.0, -1.0])     # スコア（負もある）
-p = F.softmax(s, dim=0)
-print(p)                                # すべて正、順位は同じ
+s = np.array([2.0, 1.0, -1.0])         # スコア（負もある）
+p = softmax(s)
+print(p.round(3))                       # すべて正、順位は同じ
 print(p.sum())                          # 合計は1
 ```
 
@@ -232,15 +184,56 @@ plt.show()
 - $W$ をすべて0で始めた場合：スコアはすべて0 → softmax の出力はすべて $1/75$ → 損失は $-\log(1/75) = 4.3175$
   - ==学習を始める前に、最初の損失を計算できる==
 
-::: {.callout-note}
-`F.cross_entropy(スコア, 正解)` は softmax と交差エントロピーを**まとめて**計算するので、スコアをそのまま渡す
-:::
+
+
+## 交差エントロピーの勾配 {#peek-xent-grad}
+
+- **勾配**（[gradient]{.en}）：各パラメータを動かすと損失がどちらへどれだけ変わるか
+- softmax と交差エントロピーをまとめると、スコアへの勾配は ==$P - Y$==（確率 − 正解の one-hot）を、データの数 $N$ で割ったもの
+  - 導出は[（参考）](#peek-pmy){.peek}
+- スコアは $XW$ なので、$W$ への勾配は $X^\top (P - Y) / N$
+
+```{python}
+#| echo: true
+def cross_entropy(logits, targets):
+    """平均の交差エントロピーと、スコアへの勾配（P - Y を N で割ったもの）"""
+    V = logits.shape[-1]
+    P = softmax(logits.reshape(-1, V))
+    t = targets.reshape(-1)
+    n = len(t)
+    loss = -np.log(P[np.arange(n), t]).mean()
+    P[np.arange(n), t] -= 1                         # P - Y
+    return loss, (P / n).reshape(logits.shape)
+```
+
+
+## 数値微分で確かめる
+
+- $W$ の1つの要素を少し動かし、損失の変化から勾配を求めて、式の勾配と比べる
+
+```{python}
+#| echo: true
+np.random.seed(0)
+Xs = np.eye(75)[np.random.randint(75, size=20)]    # 20組の one-hot
+ys = np.random.randint(75, size=20)                 # 正解の文字
+W = np.random.randn(75, 75)
+
+loss, dlogits = cross_entropy(Xs @ W, ys)
+dW = Xs.T @ dlogits                                 # 式の勾配
+
+i, j, h = int(Xs[0].argmax()), ys[0], 1e-6          # 1つ目の組が使う要素
+Wp, Wm = W.copy(), W.copy()
+Wp[i, j] += h
+Wm[i, j] -= h
+num = (cross_entropy(Xs @ Wp, ys)[0] - cross_entropy(Xs @ Wm, ys)[0]) / (2 * h)
+print(f"式: {dW[i, j]:.6f}  数値微分: {num:.6f}")
+```
 
 
 ## 勾配降下法で学習する {#peek-3beat}
 
 - 損失は $W$（5,625個の数）で決まる
-- `backward()` が計算する**勾配**（[gradient]{.en}）：どちらへ動かすと損失が増えるかを表す
+- 勾配は、どちらへ動かすと損失が増えるかを表す
 - **勾配降下法**（[gradient descent]{.en}）：==勾配の逆向きにパラメータを少しずつ動かす==
   - 更新の大きさを決めるのが**学習率**（`lr`）
 
@@ -269,20 +262,44 @@ plt.tight_layout()
 plt.show()
 ```
 
-- [autograd の例](#peek-autograd){.peek}（$x=3$ で傾き $6$）と同じ図
-  - 損失に対して、==全パラメータで同時に==同じことを行う
+- 損失に対して、==全パラメータで同時に==この更新を行う
 - 1回の更新は、次の3行
 
 | | コード | 処理 |
 |---|---|---|
-| ① | `opt.zero_grad()` | 前の更新の勾配を0にする（しないと勾配が足し込まれる） |
-| ② | `loss.backward()` | 全パラメータの勾配を計算する（backprop） |
+| ① | `loss, dlogits = cross_entropy(X @ W, y)` | 損失と、スコアへの勾配を計算する |
+| ② | `dW[...] = X.T @ dlogits` | $W$ の勾配を計算する（逆伝播） |
 | ③ | `opt.step()` | 勾配の逆向きにパラメータを更新する |
 
-::: {.callout-note}
+
+## AdamW
+
 - **AdamW**：更新の大きさをパラメータごとに調整する、勾配降下法の改良版
-- `zero_grad` → `backward` → `step` の形は変わらない
-:::
+  - 出てくる回数の少ない文字の行は勾配が小さく、そのままの勾配降下法では学習が遅い
+- `params`：（パラメータ, その勾配）の組の一覧
+
+```{python}
+#| echo: true
+class AdamW:
+    def __init__(self, params, lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01):
+        self.params, self.lr, self.eps, self.wd = params, lr, eps, weight_decay
+        self.b1, self.b2 = betas
+        self.m = [np.zeros_like(p) for p, _ in params]
+        self.v = [np.zeros_like(p) for p, _ in params]
+        self.t = 0
+
+    def step(self):
+        self.t += 1
+        for (p, g), m, v in zip(self.params, self.m, self.v):
+            p *= 1 - self.lr * self.wd                 # 重みを少し0に近づける
+            m[...] = self.b1 * m + (1 - self.b1) * g   # 勾配の移動平均
+            v[...] = self.b2 * v + (1 - self.b2) * g ** 2
+            m_hat = m / (1 - self.b1 ** self.t)
+            v_hat = v / (1 - self.b2 ** self.t)
+            p -= self.lr * m_hat / (np.sqrt(v_hat) + self.eps)
+```
+
+- `m`：勾配の移動平均（更新の向き）、`v`：勾配の2乗の移動平均（更新の大きさをそろえる）
 
 
 ## 学習ループを回す {#peek-neural-bigram}
@@ -292,8 +309,6 @@ plt.show()
 #| eval: false
 #| label: frz-train
 import pandas as pd
-import torch
-import torch.nn.functional as F
 
 names = pd.read_csv("data/chimei.csv")["yomi"].tolist()
 chars = ["・"] + sorted(set("".join(names)))
@@ -305,18 +320,18 @@ for name in names:
     for a, b in zip(seq, seq[1:]):
         xs.append(stoi[a])
         ys.append(stoi[b])
-X = F.one_hot(torch.tensor(xs), num_classes=75).float()
-y = torch.tensor(ys)
+X = np.eye(75)[xs]                         # one-hot
+y = np.array(ys)
 
-W = torch.zeros((75, 75), requires_grad=True)
-opt = torch.optim.AdamW([W], lr=0.5)
+W = np.zeros((75, 75))
+dW = np.zeros_like(W)
+opt = AdamW([(W, dW)], lr=0.5)
 for it in range(1, 101):
-    opt.zero_grad()                        # ① 勾配を0に
-    loss = F.cross_entropy(X @ W, y)       # forward と損失
-    loss.backward()                        # ② backprop（自動）
-    opt.step()                             # ③ パラメータを更新
+    loss, dlogits = cross_entropy(X @ W, y)    # ① 損失とスコアへの勾配
+    dW[...] = X.T @ dlogits                    # ② W の勾配
+    opt.step()                                 # ③ パラメータを更新
     if it in (1, 10, 50, 100):
-        print(f"更新 {it:3d}回 | Loss: {loss.item():.4f}")
+        print(f"更新 {it:3d}回 | Loss: {loss:.4f}")
 ```
 
 ```{python}
@@ -343,7 +358,7 @@ import japanize_matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 
-P_learn = F.softmax(W, dim=1).detach().numpy()
+P_learn = softmax(W)
 
 N = np.zeros((75, 75))
 for a, b in zip(xs, ys):
@@ -438,7 +453,7 @@ print(frozen["frz-sample"], end="")
 |--|--|
 | `lr=0.5` → `lr=0.01` | 100回では下がりきらない。何回なら下がる？ |
 | `range(1, 101)` → `range(1, 501)` | 損失はどこまで下がる？ |
-| `torch.zeros` → `torch.randn(75, 75, requires_grad=True)` | 初期損失が 4.3175 からずれる（一様分布でなくなる） |
+| `W = np.zeros((75, 75))` → `W = np.random.randn(75, 75)` | 初期損失が 4.3175 からずれる（一様分布でなくなる） |
 :::
 
 ::: {.callout-tip title="結果"}
@@ -451,8 +466,8 @@ print(frozen["frz-sample"], end="")
 - 次の1文字の予測を**75クラス分類**にした：one-hot × 行列 $W$ → softmax → 交差エントロピー
 - 勾配降下法で学習した表は、**数えた表と一致**した
 - 数える方法は文脈を長くすると使えないが、学習は使える
-- 学習ループ：`zero_grad` → `backward` → `step`
-  - autograd が全パラメータの勾配を計算し、その逆向きに更新する
+- 学習ループ：損失と勾配（`cross_entropy`）→ $W$ の勾配（$X^\top(P - Y)/N$）→ 更新（`step`）
+  - スコアへの勾配は $P - Y$、更新は AdamW
 
 ::: {.small}
 **ここまでのモデル**　文字番号 → one-hot → ==学習する行列 $W$== → softmax → 次の文字
@@ -496,13 +511,11 @@ print(frozen["frz-sample"], end="")
 #| code-summary: "解答例を見る"
 import numpy as np
 import pandas as pd
-import torch
-import torch.nn.functional as F
 
 # 問題0
-print(F.softmax(torch.tensor([5.0, 5.0, 5.0]), dim=0))       # 同点なら均等
-print(-torch.log(torch.tensor(1.0)))                          # 損失0（「-0.」は 0 の浮動小数表示）
-print(F.softmax(torch.tensor([102.0, 101.0, 99.0]), dim=0))   # (2, 1, -1) と同じ
+print(softmax(np.array([5.0, 5.0, 5.0])))         # 同点なら均等
+print(-np.log(1.0))                               # 損失0（「-0.」は 0 の浮動小数表示）
+print(softmax(np.array([102.0, 101.0, 99.0])))    # (2, 1, -1) と同じ
 
 names = pd.read_csv("data/chimei.csv")["yomi"].tolist()
 chars = ["・"] + sorted(set("".join(names)))
@@ -540,3 +553,17 @@ print(f"予想しやすい: {easiest} ({per_char[easiest]:.3f})")
   - **この値がバイグラムの限界**で、下げるには2文字以上の文脈が要る
 - 問題2：最も予想しやすいのは「ょ」（次はほぼ「う」）
   - 最も予想しにくいのは境界「・」（**名前の最初の文字**が最も予想しにくい）
+
+
+## （参考）softmax と交差エントロピーの勾配が $P - Y$ になる理由 {#peek-pmy}
+
+- スコア $s$、確率 $p = \mathrm{softmax}(s)$、正解のクラスを $t$ とすると、損失は $L = -\log p_t$
+- $p_t$ を $s_j$ で微分すると、$j = t$ のとき $p_t(1 - p_t)$、$j \ne t$ のとき $-p_t p_j$
+
+$$
+\frac{\partial L}{\partial s_j} = -\frac{1}{p_t}\frac{\partial p_t}{\partial s_j} =
+\begin{cases} p_t - 1 & (j = t) \\ p_j & (j \ne t) \end{cases}
+\;=\; p_j - y_j
+$$
+
+- $y$ は正解の one-hot。データ $N$ 件の平均を取るので、$N$ で割る

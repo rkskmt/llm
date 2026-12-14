@@ -72,7 +72,7 @@ for name, p in [("自作 GPT", 817_125), ("GPT-2", 1.5e9), ("GPT-3", 175e9)]:
     print(f"{name}\t{p * 4 / 1e9:,.4f} GB")   # 数1個 = 4バイト
 ```
 
-- [ckpt_best.pt](data/runs/neko/ckpt_best.pt) は実測 **3.4MB**（語彙の表なども含む）
+- [ckpt_best.npz](data/runs/neko/ckpt_best.npz) は実測 **3.3MB**（1個4バイトで保存、語彙の表なども含む）
   - 『猫』の本文は約 0.96MB なので、==モデルの方が原文より大きい==
 - GPT-3 の重みは、多くのノート PC の SSD に入らない
 
@@ -139,22 +139,17 @@ sys.path.append("tools/refimpl")
 
 ```{python}
 #| echo: true
-import torch
-from gpt import GPT
+import numpy as np
+from gpt import load
 
-torch.set_num_threads(1)
-blob = torch.load("data/runs/neko/ckpt_best.pt", weights_only=True)
-model = GPT(vocab_size=len(blob["vocab"]), **blob["cfg"])
-model.load_state_dict(blob["state_dict"])
-model.eval()
-chars = blob["vocab"]
+model, chars, cfg = load("data/runs/neko/ckpt_best.npz")
 stoi = {c: i for i, c in enumerate(chars)}
 
 def gen(prompt, n, seed=0):
-    torch.manual_seed(seed)
-    idx = torch.tensor([[stoi[c] for c in prompt]])
+    np.random.seed(seed)
+    idx = np.array([[stoi[c] for c in prompt]])
     out = model.generate(idx, n, temperature=0.8, top_k=40)
-    return "".join(chars[i] for i in out[0].tolist())
+    return "".join(chars[i] for i in out[0])
 
 print(gen("「君の名前は何かね」", 60, seed=1))
 ```
@@ -212,8 +207,7 @@ print(gen("主人の名前は", 50, seed=1))
 ```
 
 ::: {.callout-note title="結果"}
-- 文としては自然だが、**名前は答えていない**
-- コーパスで多く出る「名前」の文脈（「名前はまだ無い」）に引きずられている
+- 文の続きは書くが、**名前は答えていない**
 :::
 
 ::: {.takeaway}
@@ -239,22 +233,23 @@ print(gen("主人の名前は", 50, seed=1))
 
 ```{python}
 #| echo: true
-print(gen("吾輩の主人は", 60, seed=0))
+print(gen("吾輩の主人は", 60, seed=10))
 ```
 
-- 途中に「**寒月君は猫**」という主張がある（本文と照合する）
+- 冒頭に「**主人は大きな岩へ出て来た**」という主張がある（本文で確かめる）
 
 ```{python}
 #| echo: true
 text = open("data/neko.txt", encoding="utf-8").read()
-print("寒月君は:", text.count("寒月君は"), "回")
-print("猫として:", text.count("猫として"), "回")
-print("寒月君は猫:", "寒月君は猫" in text)
+print("主人は大きな:", text.count("主人は大きな"), "回")
+print("大きな岩:", text.count("大きな岩"), "回")
+print("出て来た:", text.count("出て来た"), "回")
+print("主人は大きな岩:", "主人は大きな岩" in text)
 ```
 
 ::: {.callout-note title="結果"}
-- 「寒月君は」も「猫として」も本文にある
-- 「寒月君は猫」は本文にない（==組み合わせだけが作られた==）
+- 「主人は大きな」「大きな岩」「出て来た」は本文にある
+- 「主人は大きな岩」は本文にない（==組み合わせだけが作られた==）
 :::
 
 - [不自然な地名](bigram-counting.qmd#peek-bigram-odd){.peek}と同じく、各部分はデータにあっても、全体は事実と違う
@@ -265,7 +260,7 @@ print("寒月君は猫:", "寒月君は猫" in text)
 
 自作 GPT に『吾輩は猫である』の内容を3回生成させ、本文と照合せよ。
 
-0. [neko.txt](data/neko.txt)・[gpt.py](tools/refimpl/gpt.py)・[ckpt_best.pt](data/runs/neko/ckpt_best.pt) を本編と同じ場所に置く
+0. [neko.txt](data/neko.txt)・[gpt.py](tools/refimpl/gpt.py)・[ckpt_best.npz](data/runs/neko/ckpt_best.npz) を本編と同じ場所に置く
 1. `gen("吾輩の主人は", 60, seed=n)` を seed 0〜2 で実行
 2. 出力のうち、事実として述べている部分に下線を引く（紙でよい）
 3. 下線の部分が本文にあるかを、`in` 演算子や `count` で調べて書く（`"○○" in text` など）
@@ -276,7 +271,7 @@ print("寒月君は猫:", "寒月君は猫" in text)
 #| code-fold: true
 #| code-summary: "解答の型を見る"
 text = open("data/neko.txt", encoding="utf-8").read()
-claim = "本堤分署"                      # 出力から拾った、事実として述べている語
+claim = "大きな岩"                      # 出力から拾った語（例）
 print(claim in text, text.count(claim))  # 本文にあるか・何回か
 ```
 

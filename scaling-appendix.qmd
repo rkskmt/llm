@@ -110,9 +110,9 @@ plt.show()
 
 | 幅 | 生成の冒頭 |
 |---:|---|
-| 12 | 吾輩はある。「も、これ事だらうものだだないから、おっていい。… |
-| 96 | 吾輩はただ一人も多少なものだろう。それだけはこの時はこっちであるからも、… |
-| 192 | 吾輩は吾輩を知らぬにこの事だと同意した。その後学肉はこれから四畳を重んで… |
+| 12 | 吾輩はそればないつけんをそれでする。――よって見る。三する。… |
+| 96 | 吾輩はなくてはしないと見えるが、吾輩に、吾輩は猫の中にこの両間には… |
+| 192 | 吾輩は吾輩には一度も相違ない。主人がいいならは自己の眼とを傾聴していると、… |
 
 - どれも意味は通らないが、幅12では**助詞が崩れ**、幅96・192では**長い文の形**になる
 - loss の差は、生成文にも現れる（[5つのモデルの全文](data/runs/scaling/scaling_samples.txt)）
@@ -149,7 +149,7 @@ ax.plot(largest["iter"], largest["val_loss"], "o-", color="#e74c3c", lw=2.5, ms=
 best = largest.loc[largest["val_loss"].idxmin()]
 ax.scatter([best["iter"]], [best["val_loss"]], s=150, facecolors="none",
            edgecolors="#2ecc71", linewidths=3, zorder=3)
-ax.annotate("最小 3.558", (best["iter"], best["val_loss"]),
+ax.annotate(f"最小 {best['val_loss']:.3f}", (best["iter"], best["val_loss"]),
             xytext=(-55, -35), textcoords="offset points",
             arrowprops={"arrowstyle": "->", "color": "#2ecc71"})
 ax.set_xlabel("訓練の回数")
@@ -244,9 +244,9 @@ $$L(N) \approx L_{\infty} + A N^{-\alpha}\qquad (\alpha > 0)$$
 
 ## 解答例
 
-1. 500回：**幅192、3.762**
-2. 全体の最小：**幅192、1,500回、3.558**
-3. 最終値：**幅96、3.618**（幅192は3.634）
+1. 500回：**幅192、3.777**
+2. 全体の最小：**幅192、1,500回、3.588**
+3. 最終値：**幅96、3.616**（幅192は3.674）
 4. 幅192は学習が速く、2,000回までに**過学習**が始まったため
 
 ::: {.callout-important title="重要ポイント"}

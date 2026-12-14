@@ -5,7 +5,7 @@
 import torch
 import torch.nn.functional as F
 
-from gpt import GPT, Head
+from gpt_torch import GPT, Head   # PyTorch version of the course model (the decks use gpt.py)
 
 print("== attention-intuition hand calc (3 tokens, 2-d) ==")
 # 表で配る値。スコアが (2,1,1) になるよう逆算してある（手計算は整数の内積だけ）

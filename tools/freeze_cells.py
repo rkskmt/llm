@@ -60,7 +60,7 @@ OUT = Path("data/runs/frozen")   # relative to ROOT; the deck refers to it the s
 # Arrays a deck's hidden display cells need from the run's namespace:
 # {deck: {name: function(namespace) -> array}}.
 ARRAYS = {
-    "embeddings": {"emb_weight": lambda ns: ns["model"][0].weight.detach().numpy()},
+    "embeddings": {"emb_weight": lambda ns: ns["emb"].W},
 }
 
 MARKER = "# frozen display"

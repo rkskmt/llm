@@ -151,9 +151,9 @@ $$
 #| echo: true
 import numpy as np
 
-def softmax_rows(S):
-    e = np.exp(S - S.max(axis=1, keepdims=True))
-    return e / e.sum(axis=1, keepdims=True)
+def softmax(s):
+    e = np.exp(s - s.max(axis=-1, keepdims=True))   # 行ごと（最後の軸）に計算
+    return e / e.sum(axis=-1, keepdims=True)
 
 X = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
 Wq = np.array([[1.0, 0.0], [1.0, 1.0]])
@@ -161,7 +161,7 @@ Wk = np.array([[1.0, 1.0], [0.0, 1.0]])
 Wv = np.array([[1.0, 0.0], [0.0, 1.0]])
 
 Q, K, V = X @ Wq, X @ Wk, X @ Wv
-weights = softmax_rows(Q @ K.T / np.sqrt(2))   # attention weight（各行の合計が1）
+weights = softmax(Q @ K.T / np.sqrt(2))   # attention weight（各行の合計が1）
 out = weights @ V                              # 各文字の「混ぜた結果」
 
 print(weights.round(3))
@@ -215,39 +215,122 @@ attention weight の**右上半分がすべて0**なのは、このモデルに�
 [エクスプローラを別タブで開く](explorer/index.html#view=attn&layer=0&head=1){target="_blank"}
 
 
-## nn.Module にする {#peek-sa-module}
+## クラスにする {#peek-sa-module}
 
-- あとで組み合わせるため、クラスにする
-- `nn.Module`：PyTorch の層やモデルに共通の型
-  - [`__init__` に層、`forward` に計算手順]{.hl}を書くと `sa(x)` で呼べる
+- あとで組み合わせるため、`Linear` と同じ形のクラスにする
+  - `forward`：①〜③を計算し、逆伝播で使う値（`q`・`k`・`v`・`w`）を覚えておく
+  - `backward`：出力への勾配から、入力 `x` への勾配を求める
 
 ```{python}
 #| echo: true
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+#| code-fold: true
+#| code-summary: "これまでのコード（softmax・Linear）"
+import numpy as np
 
-class SelfAttention(nn.Module):
-    def __init__(self, n_embd, head_size):
-        super().__init__()
-        self.query = nn.Linear(n_embd, head_size, bias=False)   # Wq
-        self.key   = nn.Linear(n_embd, head_size, bias=False)   # Wk
-        self.value = nn.Linear(n_embd, head_size, bias=False)   # Wv
+def softmax(s):
+    e = np.exp(s - s.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
 
-    def forward(self, x):                       # x: (文字数 T, n_embd)
-        q, k, v = self.query(x), self.key(x), self.value(x)
-        w = q @ k.T / k.shape[-1] ** 0.5        # ① 関連度 ＋ ①′ 補正
-        w = F.softmax(w, dim=-1)                # ② 割合にする
-        return w @ v                            # ③ 混ぜる
+class Linear:
+    def __init__(self, n_in, n_out, bias=True):
+        k = 1 / np.sqrt(n_in)                      # 入力が多いほど小さな値から始める
+        self.W = np.random.uniform(-k, k, (n_in, n_out))
+        self.dW = np.zeros_like(self.W)
+        self.b = np.random.uniform(-k, k, n_out) if bias else None
+        self.db = np.zeros_like(self.b) if bias else None
 
-torch.manual_seed(0)
-sa = SelfAttention(n_embd=8, head_size=4)
-x = torch.randn(5, 8)                           # 5文字・8次元
-print(sa(x).shape)
+    def params(self):
+        return [(self.W, self.dW)] + ([(self.b, self.db)] if self.b is not None else [])
+
+    def forward(self, x):
+        self.x = x
+        y = x @ self.W
+        return y + self.b if self.b is not None else y
+
+    def backward(self, dy):
+        n_in, n_out = self.W.shape
+        self.dW[...] = self.x.reshape(-1, n_in).T @ dy.reshape(-1, n_out)
+        if self.b is not None:
+            self.db[...] = dy.reshape(-1, n_out).sum(axis=0)
+        return dy @ self.W.T
 ```
 
-- `forward` の計算は3行
+```{python}
+#| echo: true
+class SelfAttention:
+    def __init__(self, n_embd, head_size):
+        self.query = Linear(n_embd, head_size, bias=False)   # Wq
+        self.key   = Linear(n_embd, head_size, bias=False)   # Wk
+        self.value = Linear(n_embd, head_size, bias=False)   # Wv
+
+    def params(self):
+        return self.query.params() + self.key.params() + self.value.params()
+
+    def forward(self, x):                          # x: (文字数 T, n_embd)
+        self.q, self.k, self.v = self.query.forward(x), self.key.forward(x), self.value.forward(x)
+        self.scale = 1 / np.sqrt(self.k.shape[-1])
+        s = self.q @ self.k.T * self.scale         # ① 関連度 ＋ ①′ 補正
+        self.w = softmax(s)                        # ② 割合にする
+        return self.w @ self.v                     # ③ 混ぜる
+
+    def backward(self, dout):
+        dw = dout @ self.v.T                       # ③ の逆
+        dv = self.w.T @ dout
+        ds = self.w * (dw - (dw * self.w).sum(axis=-1, keepdims=True)) * self.scale   # ② と ①′ の逆
+        dq, dk = ds @ self.k, ds.T @ self.q        # ① の逆
+        return self.query.backward(dq) + self.key.backward(dk) + self.value.backward(dv)
+
+np.random.seed(0)
+sa = SelfAttention(n_embd=8, head_size=4)
+x = np.random.randn(5, 8)                          # 5文字・8次元
+print(sa.forward(x).shape)
+```
+
 - `bias=False`：式 $\vec{\vphantom{b}q} = \vec{\vphantom{b}x}\, W_Q$ にバイアスがないため
+
+
+## 逆伝播：順伝播を逆向きにたどる
+
+| 順伝播 | 逆伝播 |
+|---|---|
+| ③ `out = w @ v` | `dw = dout @ v.T`、`dv = w.T @ dout` |
+| ② `w = softmax(s)` | `ds = w * (dw - (dw * w) の行ごとの和)` |
+| ① `s = q @ k.T * scale` | `dq = ds @ k`、`dk = ds.T @ q`（`ds` に `scale` を掛けたもの） |
+| `q`・`k`・`v` を `x` から作る | 3つの `Linear` の `backward` の和 |
+
+- 行列積の逆伝播は、`Linear` と同じ形（もう一方の行列の転置を掛ける）
+- softmax の各重みは、行のすべてのスコアで決まるので、行ごとの和を引く形になる（導出は[（参考）](#peek-softmax-backward){.peek}）
+- `x` は query・key・value の3か所で使ったので、3つから戻ってきた勾配を足す
+
+
+## 数値微分で確かめる {#peek-grad-check}
+
+- 損失を「出力 × `g` の合計」とし、`x` の各要素を少し動かして損失の変化から勾配を求める
+- `backward` が返した勾配と比べる
+
+```{python}
+#| echo: true
+np.random.seed(1)
+x = np.random.randn(5, 8)
+g = np.random.randn(5, 4)                  # 出力への勾配（損失 = (出力 * g) の合計）
+
+sa.forward(x)
+dx = sa.backward(g)
+
+h = 1e-6
+num = np.zeros_like(x)
+for i in range(5):
+    for j in range(8):
+        xp, xm = x.copy(), x.copy()
+        xp[i, j] += h
+        xm[i, j] -= h
+        num[i, j] = ((sa.forward(xp) * g).sum() - (sa.forward(xm) * g).sum()) / (2 * h)
+print("差の最大:", np.abs(dx - num).max())
+```
+
+::: {.callout-note title="結果"}
+- `backward` の勾配と数値微分の勾配は、丸め誤差の大きさの差で一致する
+:::
 
 
 ## **Tweak** 行列を変えて attention weight を動かす {.badge-practice}
@@ -293,7 +376,7 @@ $T = 5$ 文字、埋め込み $d = 8$、`head_size` $= 4$ のとき、次の行�
 2. $QK^\top$（関連度の表）
 3. 出力 $\mathrm{softmax}(QK^\top/\sqrt{d})\,V$
 
-`SelfAttention` の `forward` に `print(q.shape)` などを差し込んで検算せよ。
+`SelfAttention` の `forward` の後で `print(sa.q.shape)` などを表示して確かめよ。
 
 ### 問題2：attention weight を行ごとに合計する
 
@@ -307,26 +390,37 @@ $T = 5$ 文字、埋め込み $d = 8$、`head_size` $= 4$ のとき、次の行�
 #| code-fold: true
 #| code-summary: "解答例を見る"
 import numpy as np
-import torch
 
 # 問題1: Q,K,V は 5×4 / QKᵀ は 5×5 / 出力は 5×4
-torch.manual_seed(0)
+np.random.seed(0)
 sa2 = SelfAttention(n_embd=8, head_size=4)
-x = torch.randn(5, 8)
-q, k, v = sa2.query(x), sa2.key(x), sa2.value(x)
-print(q.shape, (q @ k.T).shape, sa2(x).shape)
+out = sa2.forward(np.random.randn(5, 8))
+print(sa2.q.shape, sa2.k.shape, sa2.v.shape, (sa2.q @ sa2.k.T).shape, out.shape)
 
 # 問題2
-def softmax_rows(S):
-    e = np.exp(S - S.max(axis=1, keepdims=True))
-    return e / e.sum(axis=1, keepdims=True)
+def softmax(s):
+    e = np.exp(s - s.max(axis=-1, keepdims=True))   # 行ごと（最後の軸）に計算
+    return e / e.sum(axis=-1, keepdims=True)
 
 X = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
 Wq = np.array([[1.0, 0.0], [1.0, 1.0]])
 Wk = np.array([[1.0, 1.0], [0.0, 1.0]])
 Wv = np.array([[1.0, 0.0], [0.0, 1.0]])
-weights = softmax_rows((X @ Wq) @ (X @ Wk).T / np.sqrt(2))
+weights = softmax((X @ Wq) @ (X @ Wk).T / np.sqrt(2))
 print("行の合計:", weights.sum(axis=1).round(3))
 print("列の合計:", weights.sum(axis=0).round(3))
 # softmax は行ごとに計算する（見る側ごとに重みの合計が1）。列の合計には制約がない
 ```
+
+
+## （参考）softmax の逆伝播の式 {#peek-softmax-backward}
+
+- 1行のスコアを $s_1, \dots, s_n$、重みを $w_i = e^{s_i} / \sum_k e^{s_k}$ とする
+- $w_i$ を $s_j$ で微分すると、$i = j$ のとき $w_j(1 - w_j)$、$i \ne j$ のとき $-w_i w_j$
+
+$$
+\frac{\partial L}{\partial s_j} = \sum_i \frac{\partial L}{\partial w_i}\frac{\partial w_i}{\partial s_j}
+= w_j\Big(\frac{\partial L}{\partial w_j} - \sum_i \frac{\partial L}{\partial w_i}\, w_i\Big)
+$$
+
+- コードの `ds = w * (dw - (dw * w).sum(axis=-1, keepdims=True))` は、この式を行ごとに計算したもの

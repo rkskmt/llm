@@ -5,7 +5,7 @@ subtitle: "直前の数文字から次の1文字を予測する"
 
 ## ここまで
 
-- 文字は**埋め込み**で $d$ 次元のベクトルになる（表引き：`nn.Embedding`）
+- 文字は**埋め込み**で $d$ 次元のベクトルになる（表引き：`Embedding`）
 - モデルはまだバイグラムで、==直前の1文字==しか見ていない
 - 地名のバイグラムの損失は、ある値より下がらなかった（バイグラムの限界）
 
@@ -49,16 +49,90 @@ A -> B -> C -> D -> E
 
 ```{python}
 #| echo: true
-import torch
-import torch.nn as nn
+#| code-fold: true
+#| code-summary: "これまでのコード（softmax・cross_entropy・AdamW・Embedding・Linear）"
+import numpy as np
 
-torch.manual_seed(0)
-f = nn.Sequential(nn.Linear(2, 2, bias=False), nn.Linear(2, 2, bias=False))
-W = f[1].weight @ f[0].weight        # 2つの行列を先に掛けて1つにまとめる
+def softmax(s):
+    e = np.exp(s - s.max(axis=-1, keepdims=True))   # 最大値を引いても結果は同じ（大きな値で溢れない）
+    return e / e.sum(axis=-1, keepdims=True)        # 行ごと（最後の軸）に合計1
 
-x = torch.randn(3, 2)
-print(f(x))                          # 2つの行列に順に通した結果
-print(x @ W.T)                       # まとめた行列に通した結果
+def cross_entropy(logits, targets):
+    """平均の交差エントロピーと、スコアへの勾配（P - Y を N で割ったもの）"""
+    V = logits.shape[-1]
+    P = softmax(logits.reshape(-1, V))
+    t = targets.reshape(-1)
+    n = len(t)
+    loss = -np.log(P[np.arange(n), t]).mean()
+    P[np.arange(n), t] -= 1                         # P - Y
+    return loss, (P / n).reshape(logits.shape)
+
+class AdamW:
+    def __init__(self, params, lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01):
+        self.params, self.lr, self.eps, self.wd = params, lr, eps, weight_decay
+        self.b1, self.b2 = betas
+        self.m = [np.zeros_like(p) for p, _ in params]
+        self.v = [np.zeros_like(p) for p, _ in params]
+        self.t = 0
+
+    def step(self):
+        self.t += 1
+        for (p, g), m, v in zip(self.params, self.m, self.v):
+            p *= 1 - self.lr * self.wd                 # 重みを少し0に近づける
+            m[...] = self.b1 * m + (1 - self.b1) * g   # 勾配の移動平均
+            v[...] = self.b2 * v + (1 - self.b2) * g ** 2
+            m_hat = m / (1 - self.b1 ** self.t)
+            v_hat = v / (1 - self.b2 ** self.t)
+            p -= self.lr * m_hat / (np.sqrt(v_hat) + self.eps)
+class Embedding:
+    def __init__(self, n, d):
+        self.W = np.random.randn(n, d)
+        self.dW = np.zeros_like(self.W)
+
+    def params(self):
+        return [(self.W, self.dW)]
+
+    def forward(self, idx):
+        self.idx = idx
+        return self.W[idx]                          # 表引き
+
+    def backward(self, dy):
+        self.dW[...] = 0
+        np.add.at(self.dW, self.idx, dy)            # 引いた行にだけ勾配を足す
+
+class Linear:
+    def __init__(self, n_in, n_out, bias=True):
+        k = 1 / np.sqrt(n_in)                      # 入力が多いほど小さな値から始める
+        self.W = np.random.uniform(-k, k, (n_in, n_out))
+        self.dW = np.zeros_like(self.W)
+        self.b = np.random.uniform(-k, k, n_out) if bias else None
+        self.db = np.zeros_like(self.b) if bias else None
+
+    def params(self):
+        return [(self.W, self.dW)] + ([(self.b, self.db)] if self.b is not None else [])
+
+    def forward(self, x):
+        self.x = x
+        y = x @ self.W
+        return y + self.b if self.b is not None else y
+
+    def backward(self, dy):
+        n_in, n_out = self.W.shape
+        self.dW[...] = self.x.reshape(-1, n_in).T @ dy.reshape(-1, n_out)
+        if self.b is not None:
+            self.db[...] = dy.reshape(-1, n_out).sum(axis=0)
+        return dy @ self.W.T
+```
+
+```{python}
+#| echo: true
+np.random.seed(0)
+l1, l2 = Linear(2, 2, bias=False), Linear(2, 2, bias=False)
+W = l1.W @ l2.W                      # 2つの行列を先に掛けて1つにまとめる
+
+x = np.random.randn(3, 2)
+print(l2.forward(l1.forward(x)))     # 2つの行列に順に通した結果
+print(x @ W)                         # まとめた行列に通した結果
 ```
 
 ::: {.callout-note title="結果"}
@@ -99,15 +173,24 @@ plt.show()
 
 ```{python}
 #| echo: true
-import torch
-import torch.nn as nn
+class ReLU:
+    def params(self):
+        return []
 
-x = torch.tensor([[-2.0, -0.5, 0.0, 1.0, 3.0]])
-print(nn.ReLU()(x))          # 負の値だけ0になる
+    def forward(self, x):
+        self.mask = x > 0
+        return x * self.mask
+
+    def backward(self, dy):
+        return dy * self.mask       # 正だった位置だけ勾配を通す
+
+x = np.array([[-2.0, -0.5, 0.0, 1.0, 3.0]])
+print(ReLU().forward(x))     # 負の値だけ0になる
 ```
 
 - **ReLU**：$\max(0, x)$
 - **折り目**：ReLU のグラフが==折れ曲がる点==（$x=0$）
+- 逆伝播：入力が正だった位置だけ勾配を通す（傾きは正なら1、負なら0）
 
 
 ## ReLU を重み付きで足すと折れ線になる {#peek-relu-sum}
@@ -200,13 +283,7 @@ for x, y in zip(xs, ys):
 
 ```{python}
 #| echo: true
-import pandas as pd
-import torch
-
-names = pd.read_csv("data/chimei.csv")["yomi"].tolist()
-
-g = torch.Generator().manual_seed(42)
-perm = torch.randperm(len(names), generator=g).tolist()
+perm = np.random.default_rng(42).permutation(len(names))   # 名前の順番をランダムに並べ替える
 n = int(len(names) * 0.9)
 train_names = [names[i] for i in perm[:n]]   # 1,572件で学習
 val_names = [names[i] for i in perm[n:]]     #   175件で検証
@@ -214,39 +291,54 @@ print(len(train_names), len(val_names))
 ```
 
 
-## MLP言語モデルを組んで学習 {#peek-mlp-train}
+## MLP言語モデルのクラス
+
+- 埋め込み → つなげる → `Linear` → ReLU → `Linear` を1つのクラスにする
+- `backward` は `forward` の逆順にたどる（つなげた24次元を、3文字分の8次元に戻してから埋め込みへ）
+
+```{python}
+#| echo: true
+class MLPLM:
+    def __init__(self, ctx, d=8, hidden=64):
+        self.ctx, self.d = ctx, d
+        self.emb = Embedding(75, d)                    # 文字→d次元ベクトル
+        self.l1, self.relu, self.l2 = Linear(d * ctx, hidden), ReLU(), Linear(hidden, 75)
+
+    def params(self):
+        return self.emb.params() + self.l1.params() + self.l2.params()
+
+    def forward(self, xb):                             # xb: (B, ctx) の文字番号
+        e = self.emb.forward(xb).reshape(len(xb), -1)  # ctx本を1本につなげる
+        return self.l2.forward(self.relu.forward(self.l1.forward(e)))
+
+    def backward(self, dlogits):
+        de = self.l1.backward(self.relu.backward(self.l2.backward(dlogits)))
+        self.emb.backward(de.reshape(-1, self.ctx, self.d))   # 1本を ctx 本に戻す
+```
+
+
+## MLP言語モデルを学習する {#peek-mlp-train}
 
 ```{python}
 #| echo: true
 #| eval: false
 #| label: frz-train
-import torch.nn as nn
-import torch.nn.functional as F
-
-torch.set_num_threads(1)
 ctx = 3
-X, y = map(torch.tensor, windows(train_names, ctx))
-Xv, yv = map(torch.tensor, windows(val_names, ctx))
+X, y = map(np.array, windows(train_names, ctx))
+Xv, yv = map(np.array, windows(val_names, ctx))
 
-torch.manual_seed(0)
-model = nn.Sequential(nn.Embedding(75, 8),        # 文字→8次元ベクトル
-                      nn.Flatten(1),              # 3本を1本(24次元)につなげる
-                      nn.Linear(8 * ctx, 64),
-                      nn.ReLU(),
-                      nn.Linear(64, 75))
-opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
-gb = torch.Generator().manual_seed(0)
+np.random.seed(0)
+model = MLPLM(ctx)
+opt = AdamW(model.params(), lr=3e-3)
 
 for it in range(1, 3001):
-    ix = torch.randint(len(X), (256,), generator=gb)
-    opt.zero_grad()
-    loss = F.cross_entropy(model(X[ix]), y[ix])
-    loss.backward()
+    ix = np.random.randint(len(X), size=256)
+    loss, dlogits = cross_entropy(model.forward(X[ix]), y[ix])
+    model.backward(dlogits)
     opt.step()
 
-with torch.no_grad():
-    print(f"train loss: {F.cross_entropy(model(X), y).item():.4f}")
-    print(f"val   loss: {F.cross_entropy(model(Xv), yv).item():.4f}")
+print(f"train loss: {cross_entropy(model.forward(X), y)[0]:.4f}")
+print(f"val   loss: {cross_entropy(model.forward(Xv), yv)[0]:.4f}")
 ```
 
 ```{python}
@@ -258,23 +350,23 @@ print(frozen["frz-train"], end="")
 ```
 
 - train の損失は、バイグラムの限界より大きく下がった
-- 学習ループは `zero_grad` → `backward` → `step` のまま
+- 学習ループは、損失と勾配 → 逆伝播 → 更新のまま
 
 
 ## 生成した名前を比べる
 
-- 確率に従って選ぶ関数：`torch.multinomial(確率, 1)`（`np.random.choice(p=...)` の PyTorch 版）
+- 確率に従って選ぶ：`np.random.choice(75, p=確率)`（バイグラムの生成と同じ）
 
 ```{python}
 #| echo: true
 #| eval: false
 #| label: frz-sample
-torch.manual_seed(1)
+np.random.seed(1)
 for _ in range(10):
     window, s = [0] * ctx, ""
     while True:
-        logits = model(torch.tensor([window]))
-        i = torch.multinomial(F.softmax(logits, dim=-1), 1).item()
+        p = softmax(model.forward(np.array([window])))[0]
+        i = np.random.choice(75, p=p)
         if i == 0:
             break
         s += chars[i]
@@ -290,10 +382,10 @@ print(frozen["frz-sample"], end="")
 
 | 数えるバイグラム | MLP |
 |---|---|
-| きたやまちょう | おおじたわらまち |
-| なごうし | つるぎし |
-| とんむらそんだてしかむら | きょうおんし |
-| さがさっさとかわし | たかさらちょう |
+| きたやまちょう | さばあし |
+| なごうし | さながわし |
+| とんむらそんだてしかむら | いせやし |
+| さがさっさとかわし | あつうみちょう |
 
 - 「むら」が2回付くような不自然な名前が減り、==全体として自然な名前==が増えた
 
@@ -302,7 +394,7 @@ print(frozen["frz-sample"], end="")
 
 ```{python}
 #| echo: true
-made = ["おおじたわらまち", "つるぎし", "きょうおんし", "みなみちょう", "おおのし"]
+made = ["さばあし", "いけだし", "さながわし", "いせやし", "えいへいし"]   # 生成した名前から
 for s in made:
     print(s, "→", "実在する" if s in names else "実在しない")
 ```
@@ -327,27 +419,31 @@ import matplotlib.pyplot as plt
 # reuse kernel state: windows(), train_names, val_names
 results = {}
 for c in [1, 2, 3, 5]:
-    Xc, yc = map(torch.tensor, windows(train_names, c))
-    Xvc, yvc = map(torch.tensor, windows(val_names, c))
-    torch.manual_seed(0)
-    m = nn.Sequential(nn.Embedding(75, 8), nn.Flatten(1),
-                      nn.Linear(8 * c, 64), nn.ReLU(), nn.Linear(64, 75))
-    o = torch.optim.AdamW(m.parameters(), lr=3e-3)
-    gb2 = torch.Generator().manual_seed(0)
+    Xc, yc = map(np.array, windows(train_names, c))
+    Xvc, yvc = map(np.array, windows(val_names, c))
+    np.random.seed(0)
+    m = MLPLM(c)
+    o = AdamW(m.params(), lr=3e-3)
     for it in range(3000):
-        ix = torch.randint(len(Xc), (256,), generator=gb2)
-        o.zero_grad()
-        F.cross_entropy(m(Xc[ix]), yc[ix]).backward()
+        ix = np.random.randint(len(Xc), size=256)
+        _, dl = cross_entropy(m.forward(Xc[ix]), yc[ix])
+        m.backward(dl)
         o.step()
-    with torch.no_grad():
-        results[c] = (F.cross_entropy(m(Xc), yc).item(),
-                      F.cross_entropy(m(Xvc), yvc).item())
+    results[c] = (cross_entropy(m.forward(Xc), yc)[0], cross_entropy(m.forward(Xvc), yvc)[0])
+
+# counting bigram (+1 smoothing) on the same split, for the dashed line
+Xb, yb = map(np.array, windows(train_names, 1))
+Xvb, yvb = map(np.array, windows(val_names, 1))
+Nb = np.ones((75, 75))
+np.add.at(Nb, (Xb[:, 0], yb), 1)
+Pb = Nb / Nb.sum(axis=1, keepdims=True)
+bigram_val = -np.log(Pb[Xvb[:, 0], yvb]).mean()
 
 cs = list(results)
 fig, ax = plt.subplots(figsize=(7, 3.8))
 ax.plot(cs, [results[c][0] for c in cs], "o-", color="#5dade2", label="train")
 ax.plot(cs, [results[c][1] for c in cs], "o-", color="#e74c3c", label="val")
-ax.axhline(2.625, color="gray", ls="--", lw=1, label="数えるバイグラム (val)")
+ax.axhline(bigram_val, color="gray", ls="--", lw=1, label="数えるバイグラム (val)")
 ax.set_xticks(cs)
 ax.set_xlabel("窓の広さ（文字数）")
 ax.set_ylabel("損失")
@@ -397,13 +493,13 @@ plt.show()
 | 変えること | 何が起きるか |
 |--|--|
 | `ctx = 3` → `ctx = 1` | バイグラムと同じ入力になる。不自然な名前は増える？ |
-| `nn.Linear(8 * ctx, 64)` の 64 → 8 | モデルを小さくしたとき、train と val はそれぞれどう動く？ |
-| `torch.manual_seed(1)`（生成側）→ 別の数 | 別の名前が出る。実在しそうな名前を探せ |
+| `MLPLM(ctx)` → `MLPLM(ctx, hidden=8)` | モデルを小さくしたとき、train と val はそれぞれどう動く？ |
+| `np.random.seed(1)`（生成側）→ 別の数 | 別の名前が出る。実在しそうな名前を探せ |
 :::
 
 ::: {.callout-tip title="結果"}
-- `ctx = 1` の val の損失は、グラフの窓1の点と同じく、数えるバイグラム（破線）とほぼ同じ
-  - **入力する文脈が同じなら、到達する損失も同じ**
+- `ctx = 1` の val の損失は、グラフの窓1の点と同じく、数えるバイグラム（破線）に近い
+  - **入力する文脈が同じなら、到達する損失も近い**
 - 生成のコードは窓の長さを変えても動く（`[0] * ctx` と、窓を1文字ずらす書き方のため）
 :::
 
@@ -412,7 +508,7 @@ plt.show()
 
 シードを変えながら生成し、**最も実在しそうな、実在しない地名**を1つ選んで提出せよ。
 
-0. 生成側の `torch.manual_seed` を変えながら、名前を多数生成
+0. 生成側の `np.random.seed` を変えながら、名前を多数生成
 1. 候補が実在しないことを `"○○" in names` が `False` になることで確かめる
 2. 名前と、選んだ理由を一言で書いて提出
 3. 全員の名前を並べ、最も実在しそうな名前に投票
@@ -440,8 +536,8 @@ plt.show()
 学習済みの MLP（ctx=3）に好きな3文字（ひらがな）を入れ、次の1文字の**予想トップ3**を確率つきで表示せよ。
 
 0. 本編のコードで学習まで実行（[chimei.csv](data/chimei.csv) を `data/` に配置）
-1. 3文字を `stoi` で番号にして `model(torch.tensor([番号列]))` でスコアを出す
-2. `F.softmax` で確率にし、`topk(3)` で上位3件を「文字：確率」で表示（`p.topk(3)` は「上位3つの値と番号」の組を返す）
+1. 3文字を `stoi` で番号にして `model.forward(np.array([番号列]))` でスコアを出す
+2. `softmax` で確率にし、上位3件を「文字：確率」で表示（`np.argsort(p)[::-1][:3]` は確率の高い順に3つの番号を返す）
 3. 「かわさ」「よこは」で試し、予想と合うかを1行で書く
 
 ### 問題2：窓と組数
@@ -459,10 +555,9 @@ plt.show()
 #| code-summary: "解答例を見る"
 # 問題1（本編の model, stoi, chars が残っている前提）
 def top3(s):
-    x = torch.tensor([[stoi[c] for c in s]])
-    p = F.softmax(model(x), dim=-1)[0]
-    probs, idx = p.topk(3)
-    print(s, "→", [(chars[i], round(float(pr), 3)) for i, pr in zip(idx.tolist(), probs)])
+    p = softmax(model.forward(np.array([[stoi[c] for c in s]])))[0]
+    idx = np.argsort(p)[::-1][:3]                # 確率の高い順に3つ
+    print(s, "→", [(chars[i], round(float(p[i]), 3)) for i in idx])
 
 top3("かわさ")
 top3("よこは")

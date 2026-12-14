@@ -5,7 +5,7 @@ subtitle: "temperature と top-k"
 
 ## ここまで
 
-- 訓練済みの重み（`ckpt_best.pt`）で、文章を生成できる
+- 訓練済みの重み（`ckpt_best.npz`）で、文章を生成できる
 - モデルの出力は**確率分布**で、生成の結果は==分布から文字をどう選ぶか==で変わる
 - この回は、選び方を変える設定を2つ扱う
 
@@ -18,19 +18,14 @@ sys.path.append("tools/refimpl")
 
 ```{python}
 #| echo: true
-import torch
-from gpt import GPT
+import numpy as np
+from gpt import load, softmax
 
-torch.set_num_threads(1)
-blob = torch.load("data/runs/neko/ckpt_best.pt", weights_only=True)
-model = GPT(vocab_size=len(blob["vocab"]), **blob["cfg"])
-model.load_state_dict(blob["state_dict"])
-model.eval()
-chars = blob["vocab"]
+model, chars, cfg = load("data/runs/neko/ckpt_best.npz")
 stoi = {c: i for i, c in enumerate(chars)}
 ```
 
-- [gpt.py](tools/refimpl/gpt.py) は自分のスクリプトと同じフォルダ、[ckpt_best.pt](data/runs/neko/ckpt_best.pt) は `data/runs/neko/` に置く
+- [gpt.py](tools/refimpl/gpt.py) は自分のスクリプトと同じフォルダ、[ckpt_best.npz](data/runs/neko/ckpt_best.npz) は `data/runs/neko/` に置く
 
 
 ## 毎回1位だけを選ぶ
@@ -40,10 +35,10 @@ stoi = {c: i for i, c in enumerate(chars)}
 ```{python}
 #| echo: true
 def gen(prompt, n, temperature=1.0, top_k=None, seed=0):
-    torch.manual_seed(seed)
-    idx = torch.tensor([[stoi[c] for c in prompt]])
+    np.random.seed(seed)
+    idx = np.array([[stoi[c] for c in prompt]])
     out = model.generate(idx, n, temperature=temperature, top_k=top_k)
-    return "".join(chars[i] for i in out[0].tolist())
+    return "".join(chars[i] for i in out[0])
 
 print(gen("吾輩は", 60, top_k=1))     # top_k=1 ＝ 常に1位だけ
 ```
@@ -88,17 +83,14 @@ $$
 #| echo: false
 import japanize_matplotlib
 import matplotlib.pyplot as plt
-import torch.nn.functional as F
 
-idx = torch.tensor([[stoi[c] for c in "吾輩は"]])
-with torch.no_grad():
-    logits = model(idx)[0, -1]
+logits = model.forward(np.array([[stoi[c] for c in "吾輩は"]]))[0, -1]
 
 fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.2))
 for ax, T in zip(axes, [0.5, 1.0, 2.0]):
-    p = F.softmax(logits / T, dim=0)
-    probs, ii = p.topk(8)
-    ax.bar([chars[i] for i in ii.tolist()], probs, color="#5dade2")
+    p = softmax(logits / T)
+    ii = np.argsort(p)[::-1][:8]
+    ax.bar([chars[i] for i in ii], p[ii], color="#5dade2")
     ax.set_title(f"T = {T}")
     ax.set_ylim(0, 0.8)
 fig.suptitle("「吾輩は」の次の1文字の分布（上位8）", fontsize=12)
@@ -115,12 +107,9 @@ plt.show()
 
 ```{python}
 #| echo: true
-import torch
-import torch.nn.functional as F
-
-s = torch.tensor([2.0, 1.0, -1.0])
+s = np.array([2.0, 1.0, -1.0])
 for T in [0.5, 1.0, 2.0]:
-    print(f"T={T}:", F.softmax(s / T, dim=0).round(decimals=3))
+    print(f"T={T}:", softmax(s / T).round(3))
 ```
 
 ::: {.callout-note title="結果"}
@@ -162,14 +151,12 @@ for label, T in [("A", 2.0), ("B", 0.2), ("C", 0.8)]:
 #| echo: false
 import japanize_matplotlib
 import matplotlib.pyplot as plt
-import torch.nn.functional as F
 
-idx = torch.tensor([[stoi[c] for c in "吾輩は"]])
-with torch.no_grad():
-    logits = model(idx)[0, -1]
-p = F.softmax(logits, dim=0)
-probs, ii = p.topk(12)
-labels = [chars[i] for i in ii.tolist()]
+logits = model.forward(np.array([[stoi[c] for c in "吾輩は"]]))[0, -1]
+p = softmax(logits)
+ii = np.argsort(p)[::-1][:12]
+probs = p[ii]
+labels = [chars[i] for i in ii]
 bar_colors = ["#5dade2" if r < 5 else "#d5dbdb" for r in range(12)]
 fig, ax = plt.subplots(figsize=(8.6, 2.8))
 ax.bar(labels, probs.tolist(), color=bar_colors)
@@ -188,16 +175,16 @@ plt.show()
 print(gen("吾輩は", 80, temperature=2.0, top_k=40))
 ```
 
-- 同じ T=2.0 でも、上位40文字以外の3,005文字を外すと日本語らしい音の並びに戻る
+- 同じ T=2.0 でも、上位40文字以外の3,005文字を外すと、ひらがなや句読点、かぎ括弧が増え、日本語の並びに近づく
 - `gpt.py` の `generate` は temperature と top-k を引数で受け取る
 
 ```python
-logits = logits / temperature                      # temperature
+logits = logits / temperature                                   # temperature
 if top_k is not None:
-    v, _ = torch.topk(logits, top_k)
-    logits[logits < v[:, [-1]]] = float("-inf")    # top-k（上位 k 文字以外を外す）
-probs = F.softmax(logits, dim=-1)
-nxt = torch.multinomial(probs, num_samples=1)      # 確率に従って選ぶ
+    kth = np.sort(logits, axis=-1)[:, [-top_k]]                 # k 番目に大きいスコア
+    logits = np.where(logits < kth, -np.inf, logits)            # top-k（上位 k 文字以外を外す）
+probs = softmax(logits)
+nxt = np.array([[np.random.choice(len(p), p=p)] for p in probs])   # 確率に従って選ぶ
 ```
 
 
@@ -211,16 +198,13 @@ nxt = torch.multinomial(probs, num_samples=1)      # 確率に従って選ぶ
 #| echo: false
 import japanize_matplotlib
 import matplotlib.pyplot as plt
-import torch.nn.functional as F
 
 fig, ax = plt.subplots(figsize=(8.0, 3.4))
 for ctx, color in [("吾輩は猫であ", "#e74c3c"), ("吾輩は", "#5dade2")]:
-    idx = torch.tensor([[stoi[c] for c in ctx]])
-    with torch.no_grad():
-        logits = model(idx)[0, -1]
-    p = F.softmax(logits, dim=0).sort(descending=True).values
-    cum = p.cumsum(0)
-    k = int((cum < 0.9).sum().item()) + 1
+    logits = model.forward(np.array([[stoi[c] for c in ctx]]))[0, -1]
+    p = np.sort(softmax(logits))[::-1]
+    cum = p.cumsum()
+    k = int((cum < 0.9).sum()) + 1
     ax.plot(range(1, 401), cum[:400], color=color, label=f"「{ctx}」の次：{k}文字で90%")
     ax.axvline(k, color=color, ls=":", lw=1)
 ax.axhline(0.9, color="#7f8c8d", ls="--", lw=1.2)
@@ -264,10 +248,10 @@ plt.show()
 
 ```{python}
 #| echo: true
-torch.manual_seed(0)
-print(torch.multinomial(torch.tensor([0.7, 0.2, 0.1]), 8, replacement=True))
-torch.manual_seed(0)
-print(torch.multinomial(torch.tensor([0.7, 0.2, 0.1]), 8, replacement=True))
+np.random.seed(0)
+print(np.random.choice(3, size=8, p=[0.7, 0.2, 0.1]))
+np.random.seed(0)
+print(np.random.choice(3, size=8, p=[0.7, 0.2, 0.1]))
 ```
 
 ```{python}
@@ -280,7 +264,7 @@ print("同じシード:", a == b, "／ 違うシード:", a == c)
 print(c)
 ```
 
-- この講義のセルに `manual_seed` が入っているのは、==スライドの出力を手元で再現できるようにするため==
+- この講義のセルに `np.random.seed` が入っているのは、==スライドの出力を手元で再現できるようにするため==
 - 違う文を出すときはシードを変える
 - 結果を記録するときはシードを固定し、==シードの値も一緒に記録する==
 

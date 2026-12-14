@@ -27,13 +27,13 @@ sys.path.append("tools/refimpl")
 
 ```{python}
 #| echo: true
-import torch
+import numpy as np
 
 text = open("data/neko.txt", encoding="utf-8").read()
 chars = sorted(set(text))
 stoi = {c: i for i, c in enumerate(chars)}
 
-data = torch.tensor([stoi[c] for c in text])
+data = np.array([stoi[c] for c in text])
 n = int(len(data) * 0.9)
 train_data, val_data = data[:n], data[n:]    # 最後の1割は検証用（学習に使わない）
 
@@ -52,9 +52,9 @@ print("正解:", "".join(chars[i] for i in y))
 ```{python}
 #| echo: true
 def get_batch(data, block_size=64, batch_size=32):
-    ix = torch.randint(len(data) - block_size - 1, (batch_size,))
-    x = torch.stack([data[i:i + block_size] for i in ix])
-    y = torch.stack([data[i + 1:i + block_size + 1] for i in ix])
+    ix = np.random.randint(len(data) - block_size - 1, size=batch_size)
+    x = np.stack([data[i:i + block_size] for i in ix])
+    y = np.stack([data[i + 1:i + block_size + 1] for i in ix])
     return x, y
 
 xb, yb = get_batch(train_data)
@@ -62,7 +62,7 @@ print(xb.shape, yb.shape)     # (32文, 64文字) が2組
 ```
 
 - [ミニバッチ](embeddings.qmd#peek-minibatch){.peek}を使う（1バッチ＝32×64＝**2,048個**の予測）
-- `torch.stack`：同じ形のテンソル（[tensor]{.en}）を**重ねて次元を1つ増やす**（長さ64のベクトル32本 → (32, 64)）
+- `np.stack`：同じ形の配列を**重ねて次元を1つ増やす**（長さ64のベクトル32本 → (32, 64)）
 
 
 ## 300回だけ訓練する {#peek-gpt-train}
@@ -71,24 +71,20 @@ print(xb.shape, yb.shape)     # (32文, 64文字) が2組
 #| echo: true
 #| eval: false
 #| label: frz-train
-import torch.nn.functional as F
-from gpt import GPT
+from gpt import GPT, AdamW, cross_entropy, softmax
 
-torch.set_num_threads(1)                     # CPUではこの方が速いことが多い
-torch.manual_seed(42)
+np.random.seed(42)
 model = GPT(vocab_size=len(chars), n_embd=96, n_head=4, n_layer=2, block_size=64)
-opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+opt = AdamW(model.params(), lr=1e-3)
 
 for it in range(1, 301):
     xb, yb = get_batch(train_data)
-    opt.zero_grad()
-    logits = model(xb)                                    # (32, 64, 3045)
-    loss = F.cross_entropy(logits.view(-1, len(chars)),   # 2,048個の予測の損失をまとめて計算
-                           yb.view(-1))
-    loss.backward()
+    logits = model.forward(xb)                 # (32, 64, 3045)
+    loss, dlogits = cross_entropy(logits, yb)  # 2,048個の予測の損失をまとめて計算
+    model.backward(dlogits)
     opt.step()
     if it in (1, 100, 200, 300):
-        print(f"更新 {it:3d}回 | Loss: {loss.item():.4f}")
+        print(f"更新 {it:3d}回 | Loss: {loss:.4f}")
 ```
 
 ```{python}
@@ -110,16 +106,15 @@ print(frozen["frz-train"], end="")
 #| echo: true
 #| eval: false
 #| label: frz-generate
-@torch.no_grad()
 def generate(model, prompt, n):
-    idx = torch.tensor([[stoi[c] for c in prompt]])
+    idx = np.array([[stoi[c] for c in prompt]])
     for _ in range(n):
-        logits = model(idx[:, -64:])[:, -1, :]   # 入力は直近64文字まで
-        probs = F.softmax(logits, dim=-1)
-        idx = torch.cat([idx, torch.multinomial(probs, 1)], dim=1)
-    return "".join(chars[i] for i in idx[0].tolist())
+        logits = model.forward(idx[:, -64:])[:, -1, :]   # 入力は直近64文字まで
+        nxt = np.random.choice(len(chars), p=softmax(logits)[0])
+        idx = np.concatenate([idx, [[nxt]]], axis=1)
+    return "".join(chars[i] for i in idx[0])
 
-torch.manual_seed(0)
+np.random.seed(0)
 print(generate(model, "吾輩は", 80))
 ```
 
@@ -138,29 +133,25 @@ print(frozen["frz-generate"], end="")
 同じスクリプト（[train_neko.py](tools/refimpl/train_neko.py)）で訓練を続け、途中で生成した文：
 
 ::: {.callout-note title="0回（初期値のまま）"}
-寺吹瞳麼Q次軒融亡項多忙鴻武箝未肯美汚ヘ煙促喪襟欣銷京紫胎篤銅狎撮腹杭棄羊骨絞煉果物孤葵層幣穴姿他娘誦磯持……
+久虞普脹鰻淫沌丁害欧総褒抱ロ展鉄噛曇隈ご瘋顎埼滞鋳元涎苛簾格唾欧懲枉惜贈蕎座牌宰東惹竜慵杓聚放釘収般斎斥祇……
 :::
 
 ::: {.callout-note title="50回：ひらがなと句読点が出る"}
-だなり大ではて融んて多こょ武箝未そに汚。をるしずせ銷っの大が御や。ててて時す。な果物のとう幣てる今…い。持ののてあ師合面たでけっん……
+」出なん配はの「すのれ吹で「た狂こに細、よ螂しは理うの五るにこのでにで崩今だもたにてるでにサと然が両なとりはと……
 :::
 
 ::: {.callout-note title="500回：単語の一部が出る"}
-「なりゃでは、融んだ多忙いわんです。汚ヘを促しずせている大き御やり腹の男時はなさ。物を受けると云っている。第存に待し合面白いけに区物を食え」……
+思えら遠得ない。もは溌にかっている所から見きも構うでも上になけながしゃんだが」「今度は恐ねよ」「だからない、いに今日消君うから」……
 :::
 
 ::: {.callout-note title="2,000回：文の形になる"}
-果物を受けるところだと椽側のごとく眼を面白いかに区別らしておく。群鶴館なのみなんだ。それから感心みたら君の下へはもっとよい切って行きっと正おると間違える。吾輩は……
-:::
-
-::: {.callout-note title="10,000回"}
-「なるほどは、融突然多忙ですよ。それじゃ、私しゃボイがメンチボーの御師匠さんが、果物を一層の通り今日に至るまで遠征を入れた時改急に一生懸命になって上げなければ……
+折れまと云うが、今日学拠が上野に住んがまるですよ。人間は全く侮辱でおりました」「出ると多って、御医者は全く――少し御飯をおくましょに聞き尻がすのはね、どうしたね。……
 :::
 
 - 生成文は==ばらばらの文字 → かな → 単語 → 文==の順に変わる
 
 
-## 10,000回訓練したときの損失
+## 4,500回訓練したときの損失
 
 ::: {.callout-important title="質問"}
 訓練データと、学習に使わなかった1割（検証データ）の損失は、それぞれどう変わる？
@@ -177,8 +168,10 @@ log = pd.read_csv("data/runs/neko/loss_main.csv")
 fig, ax = plt.subplots(figsize=(7.5, 3.9))
 ax.plot(log["iter"], log["train_loss"], "o-", color="#5dade2", ms=3.5, label="train（訓練データ）")
 ax.plot(log["iter"], log["val_loss"], "o-", color="#e74c3c", ms=3.5, label="val（検証データ）")
-ax.axvline(2500, color="gray", ls="--", lw=1)
-ax.annotate("val の底", xy=(2500, 3.6), xytext=(4200, 4.6),
+best = log.loc[log["val_loss"].idxmin()]
+ax.axvline(best["iter"], color="gray", ls="--", lw=1)
+ax.annotate("val が最小", xy=(best["iter"], best["val_loss"]),
+            xytext=(best["iter"] + 400, best["val_loss"] + 0.8),
             arrowprops=dict(arrowstyle="->", color="#555"))
 ax.set_xlabel("更新回数")
 ax.set_ylabel("損失")
@@ -190,7 +183,7 @@ plt.show()
 
 ::: {.fragment}
 - **val は途中から上がる**（train は下がり続ける）
-- 10,000回で32万字を**約64周**した（$10000 \times 2048 \div 321139$）
+- 4,500回で32万字を**約29周**した（$4500 \times 2048 \div 321139$）
 :::
 
 
@@ -209,24 +202,18 @@ plt.show()
 ## 訓練済みの重みを読み込む
 
 - **チェックポイント**（[checkpoint]{.en}）：訓練の途中で保存した重みのファイル
-- val の損失が最小に近いところで保存したものを用意した
-- [ckpt_best.pt](data/runs/neko/ckpt_best.pt)（3.4MB）をダウンロードして `data/runs/neko/` に置く
+- val の損失が最小になったところ（2,500回）で保存したものを用意した
+- [ckpt_best.npz](data/runs/neko/ckpt_best.npz)（3.3MB）をダウンロードして `data/runs/neko/` に置く
 
 ```{python}
 #| echo: true
 #| eval: false
 #| label: frz-ckpt-generate
-import torch
-from gpt import GPT
+from gpt import load
 
-blob = torch.load("data/runs/neko/ckpt_best.pt", weights_only=True)
-model = GPT(vocab_size=len(blob["vocab"]), **blob["cfg"])
-model.load_state_dict(blob["state_dict"])    # 82万個のパラメータを読み込む
-model.eval()
-
-chars = blob["vocab"]
+model, chars, cfg = load("data/runs/neko/ckpt_best.npz")   # 82万個のパラメータを読み込む
 stoi = {c: i for i, c in enumerate(chars)}
-torch.manual_seed(1)
+np.random.seed(1)
 print(generate(model, "吾輩は", 100))
 ```
 
@@ -235,17 +222,13 @@ print(generate(model, "吾輩は", 100))
 # frozen display: output of the cell above, saved by tools/freeze_cells.py.
 # The attention figures below read the same checkpoint, loaded here.
 print(frozen["frz-ckpt-generate"], end="")
-import torch
-from gpt import GPT
-blob = torch.load("data/runs/neko/ckpt_best.pt", weights_only=True)
-model = GPT(vocab_size=len(blob["vocab"]), **blob["cfg"])
-model.load_state_dict(blob["state_dict"])
-model.eval()
-chars = blob["vocab"]
+from gpt import load
+
+model, chars, cfg = load("data/runs/neko/ckpt_best.npz")
 stoi = {c: i for i, c in enumerate(chars)}
 ```
 
-- 同じ `train_neko.py` で3,500回訓練した重み
+- 同じ `train_neko.py` で2,500回訓練した重み
 
 
 ## 訓練後の attention weight
@@ -260,13 +243,13 @@ import matplotlib.pyplot as plt
 from inspect_attention import attention_maps
 
 probe = "吾輩は猫である。名前はまだ無い。"
-idx = torch.tensor([[stoi[c] for c in probe]])
+idx = np.array([[stoi[c] for c in probe]])
 maps = attention_maps(model, idx)
 T = len(probe)
 
 fig, axes = plt.subplots(1, 2, figsize=(9.8, 4.6))
-for ax, (li, hi), title in [(axes[0], (0, 1), "layer 0 head 1"),
-                            (axes[1], (0, 3), "layer 0 head 3")]:
+for ax, (li, hi), title in [(axes[0], (0, 0), "layer 0 head 0"),
+                            (axes[1], (0, 2), "layer 0 head 2")]:
     ax.imshow(maps[li][hi], cmap="Blues", vmin=0, vmax=1)
     ax.set_xticks(range(T)); ax.set_yticks(range(T))
     ax.set_xticklabels(list(probe), fontsize=7)
@@ -278,8 +261,8 @@ plt.show()
 ```
 
 ::: {.callout-note title="結果"}
-- **左（head 1）は対角線のすぐ下の1本**：どの文字も==直前の1文字==をほぼ100%見る（バイグラムと同じ入力）
-- **右（head 3）は遠くまで広く薄く**見る
+- **左（head 0）は対角線のすぐ下の1本**：どの文字も==直前の1文字==をほぼ100%見る（バイグラムと同じ入力）
+- **右（head 2）は遠くまで広く薄く**見る
 :::
 
 ::: {.takeaway}
@@ -293,21 +276,22 @@ plt.show()
 #| echo: false
 # reuse kernel state: maps, probe, T
 fig, ax = plt.subplots(figsize=(5.4, 4.8))
-ax.imshow(maps[1][3], cmap="Blues", vmin=0, vmax=1)
+ax.imshow(maps[1][0], cmap="Blues", vmin=0, vmax=1)
 ax.set_xticks(range(T)); ax.set_yticks(range(T))
 ax.set_xticklabels(list(probe), fontsize=7)
 ax.set_yticklabels(list(probe), fontsize=7)
 ax.set_xlabel("見られる側"); ax.set_ylabel("見る側")
-ax.set_title("layer 1 head 3", fontsize=11)
+ax.set_title("layer 1 head 0", fontsize=11)
 plt.tight_layout()
 plt.show()
 ```
 
 ::: {.callout-note title="結果"}
-- 「…名前はまだ→（？）」を予測する位置（「だ」の行）で、このヘッドの重みは==「は」と「名」に集まる==
+- 「…名前はまだ→（？）」を予測する位置（「だ」の行）で、このヘッドの重みの8割は==「名前は」の「は」==に集まる
 :::
 
-- [手計算](attention-intuition.qmd#peek-attn-calc){.peek}で考えた「まだ」が「名前」を重く見る動きが、**訓練済みモデルでも起きている**
+- [手計算](attention-intuition.qmd#peek-attn-calc){.peek}では、「まだ」が「名前」を重く見るように数値を作った
+- 訓練済みモデルでも、離れた主語（「名前は」）を重く見るヘッドが**学習された**
 
 
 ## 14文字前のカッコを見るヘッド
@@ -316,24 +300,24 @@ plt.show()
 #| echo: false
 # reuse kernel state: attention_maps, model, stoi
 probe2 = "「どっちの方角へ足が向くかね」と主人は真面目な顔をして、"
-idx2 = torch.tensor([[stoi[c] for c in probe2]])
+idx2 = np.array([[stoi[c] for c in probe2]])
 maps2 = attention_maps(model, idx2)
 T2 = len(probe2)
 
 fig, ax = plt.subplots(figsize=(6.6, 6.0))
-ax.imshow(maps2[1][2], cmap="Blues", vmin=0, vmax=1)
+ax.imshow(maps2[1][0], cmap="Blues", vmin=0, vmax=1)
 ax.set_xticks(range(T2)); ax.set_yticks(range(T2))
 ax.set_xticklabels(list(probe2), fontsize=6.5)
 ax.set_yticklabels(list(probe2), fontsize=6.5)
 ax.set_xlabel("見られる側"); ax.set_ylabel("見る側")
-ax.set_title("layer 1 head 2（会話文を入力）", fontsize=11)
+ax.set_title("layer 1 head 0（会話文を入力）", fontsize=11)
 plt.tight_layout()
 plt.show()
 ```
 
 ::: {.callout-note title="結果"}
 - 「「」と「と」の列に**縦の縞**がある（カッコと引用を見るヘッド）
-- 「」」の位置から、==14文字前の「「」==にも重みが付く
+- 「」」の位置から、==14文字前の「「」==を重く見る
 - 「、」から、12文字前の「と」を重く見る
 :::
 
@@ -348,53 +332,12 @@ plt.show()
 
 <iframe src="data/runs/neko/attn_view.html" width="100%" height="430" style="border: 1px solid #ccc; border-radius: 6px; background: white;"></iframe>
 
-```{python}
-#| echo: true
-#| eval: false
-#| code-fold: true
-#| code-summary: "自分の手元で動かすコード（pip install bertviz が必要）"
-import torch
-from bertviz import head_view
-from gpt import GPT
 
-torch.set_num_threads(1)
-blob = torch.load("data/runs/neko/ckpt_best.pt", weights_only=True)
-model = GPT(vocab_size=len(blob["vocab"]), **blob["cfg"])
-model.load_state_dict(blob["state_dict"])
-model.eval()
-chars = blob["vocab"]
-stoi = {c: i for i, c in enumerate(chars)}
-
-text = "吾輩は猫である。名前はまだ無い。"        # 語彙にある文字なら何でも
-idx = torch.tensor([[stoi[c] for c in text]])
-
-maps = []                                        # 各ブロックを順に通し、attention weight を集める
-with torch.no_grad():
-    x = model.tok_emb(idx) + model.pos_emb(torch.arange(idx.shape[1]))
-    for block in model.blocks:
-        h_in = block.ln1(x)
-        layer = []
-        for head in block.sa.heads:
-            q, k = head.query(h_in), head.key(h_in)
-            w = q @ k.transpose(-2, -1) / (k.shape[-1] ** 0.5)
-            w = w.masked_fill(head.tril[:idx.shape[1], :idx.shape[1]] == 0,
-                              float("-inf"))
-            layer.append(torch.softmax(w, dim=-1))
-        maps.append(torch.stack(layer, dim=1))   # (1, ヘッド数, T, T)
-        x = x + block.sa(h_in)
-        x = x + block.ff(block.ln2(x))
-
-html = head_view(maps, list(text), html_action="return")
-open("attn_view.html", "w", encoding="utf-8").write(
-    "<html><head><meta charset='utf-8'></head><body>" + html.data + "</body></html>")
-print("attn_view.html をブラウザで開く")
-```
-
-- 好きな文（語彙にある文字だけ）に差し替え、==ヘッドを1つ選んで、どこを見ているかを一言で書く==（隣の人と見せ合う）
+- ==ヘッドを1つ選んで、どこを見ているかを一言で書く==（隣の人と見せ合う）
 - 線の濃さが attention weight（左の列で層を切り替えられる）
 
 ::: {.callout-note}
-表示には d3.js などを CDN から読むためネット接続が要る。`pip install bertviz` は初回のみ。
+表示には d3.js などを CDN から読むためネット接続が要る（この図は `tools/refimpl/inspect_attention.py` で作った）
 :::
 
 
@@ -448,15 +391,14 @@ attention weight だけでなく、**すべての層の出力**を見られる�
 
 ### 問題1：コーパスを何周したか
 
-バッチ32本×64文字で10,000回更新したとき、モデルが処理した総文字数を計算し、『吾輩は猫である』（321,139字）の**何周ぶん**にあたるか求めよ。500回・3,500回ならそれぞれ何周か。
+バッチ32本×64文字で4,500回更新したとき、モデルが処理した総文字数を計算し、『吾輩は猫である』（321,139字）の**何周ぶん**にあたるか求めよ。500回・2,500回ならそれぞれ何周か。
 
 ### 問題2：チェックポイントの中身
 
-`ckpt_best.pt` を読み込み、以下を表示せよ。
+`ckpt_best.npz` を読み込み、以下を表示せよ。
 
-1. 保存されている語彙のサイズ（`len(blob["vocab"])`）
-2. モデル設定（`blob["cfg"]`）
-3. `state_dict` の中で**一番大きい**パラメータの名前と形（`blob["state_dict"].items()` を `numel()` で比べる）
+1. 語彙のサイズとモデルの設定（`load` が返す `chars` と `cfg`）
+2. `model.params()` の中で**一番大きい**パラメータの形（`p.size` で比べる）
 
 
 ## 解答例
@@ -465,22 +407,20 @@ attention weight だけでなく、**すべての層の出力**を見られる�
 #| echo: true
 #| code-fold: true
 #| code-summary: "解答例を見る"
-import torch
-
 # 問題1
 corpus = 321139
-for iters in [500, 3500, 10000]:
+for iters in [500, 2500, 4500]:
     total = iters * 32 * 64
     print(f"{iters:6d}回 → {total / corpus:6.1f} 周")
 
 # 問題2
-blob = torch.load("data/runs/neko/ckpt_best.pt", weights_only=True)
-print("語彙:", len(blob["vocab"]), "| 設定:", blob["cfg"])
-name, p = max(blob["state_dict"].items(), key=lambda kv: kv[1].numel())
-print("最大のパラメータ:", name, tuple(p.shape))
+model, chars, cfg = load("data/runs/neko/ckpt_best.npz")
+print("語彙:", len(chars), "| 設定:", cfg)
+p, _ = max(model.params(), key=lambda pg: pg[0].size)
+print("最大のパラメータ:", p.shape, "| 文字の埋め込みの表:", model.tok_emb.W.shape)
 ```
 
-- 問題1：3,500回の時点で、同じ文章を20周以上している
+- 問題1：2,500回の時点で、同じ文章を約16周している
   - 同じデータを何周もすると過学習が起きやすい
 - 問題2：最大は文字の埋め込みの表（語彙スコアの行列も同じ大きさ）
   - 語彙が大きいので、語彙に関わる行列が最も大きい

@@ -43,7 +43,6 @@
 ### 参考資料 [回数外]{.sub} {.sec}
 ::: {.grid .app}
 - [BPE トークナイザ](bpe-appendix.qmd)
-- [RNN と LSTM](rnn-history-appendix.qmd)
 - [スケーリング則](scaling-appendix.qmd)
 :::
 

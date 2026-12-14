@@ -12,12 +12,12 @@ execute:
 | | 答え |
 |---|---|
 | A（喜多床へ行って顔さえ剃って貰やあ…） | **漱石の原文** |
-| B（元来主人のように関する主人は…） | ==生成文== |
+| B（主人はその日は無論と云うよりした…） | ==生成文== |
 | C（迷亭はとぼけた顔をして…） | **漱石の原文** |
-| D（まあどうですか、全く君の事じゃ…） | ==生成文== |
+| D（主人、しかしきりになって…） | ==生成文== |
 
-- B と D を生成したのは、**82万パラメータ・『吾輩は猫である』1冊・3,500回訓練**の文字単位の GPT
-  - これまで使ってきた `ckpt_best.pt`（temperature 0.8・top-k 40）
+- B と D を生成したのは、**82万パラメータ・『吾輩は猫である』1冊・2,500回訓練**の文字単位の GPT
+  - これまで使ってきた `ckpt_best.npz`（temperature 0.8・top-k 40）
 - 最初の回の採点表を残している人は、ここで答え合わせをする
 
 
@@ -39,7 +39,7 @@ execute:
 | 段階 | 示すもの | 完了の条件 |
 |---|---|---|
 | **データの確認** | 作家・作品名、字数、語彙サイズ、冒頭200字 | 前処理した本文が読める |
-| **試しの訓練** | 500回までの train / val、所要時間 | `my_ckpt_500.pt` ができる |
+| **試しの訓練** | 500回までの train / val、所要時間 | `my_ckpt_500.npz` ができる |
 | **本番** | 選んだ重み、生成文と原文、生成の設定 | 選んだ理由を説明できる |
 
 - 途中で失敗したら、最後に成功した段階から再開する
@@ -94,51 +94,48 @@ print(body[:200])
 ```{python}
 #| echo: true
 #| eval: false
+import os
+os.environ["OPENBLAS_NUM_THREADS"] = "1"   # numpy を読み込む前に書く：行列積を1スレッドで計算する
 import time
 
-import torch
-import torch.nn.functional as F
-from gpt import GPT
+import numpy as np
+from gpt import GPT, AdamW, cross_entropy, save
 
-torch.set_num_threads(1)
 text = open("data/mybungo.txt", encoding="utf-8").read()   # ← ここだけ変える
 chars = sorted(set(text))
 stoi = {c: i for i, c in enumerate(chars)}
-data = torch.tensor([stoi[c] for c in text])
+data = np.array([stoi[c] for c in text])
 n = int(len(data) * 0.9)
 train_data, val_data = data[:n], data[n:]
 
 def get_batch(d):
-    ix = torch.randint(len(d) - 65, (32,))
-    x = torch.stack([d[i:i + 64] for i in ix])
-    y = torch.stack([d[i + 1:i + 65] for i in ix])
+    ix = np.random.randint(len(d) - 65, size=32)
+    x = np.stack([d[i:i + 64] for i in ix])
+    y = np.stack([d[i + 1:i + 65] for i in ix])
     return x, y
 
-torch.manual_seed(42)
-model = GPT(vocab_size=len(chars), n_embd=96, n_head=4, n_layer=2, block_size=64)
-opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+cfg = dict(n_embd=96, n_head=4, n_layer=2, block_size=64)
+np.random.seed(42)
+model = GPT(vocab_size=len(chars), **cfg)
+opt = AdamW(model.params(), lr=1e-3)
 
 MAX_ITERS = 1000
 started = time.perf_counter()
 
 for it in range(1, MAX_ITERS + 1):
     xb, yb = get_batch(train_data)
-    opt.zero_grad()
-    loss = F.cross_entropy(model(xb).view(-1, len(chars)), yb.view(-1))
-    loss.backward()
+    loss, dlogits = cross_entropy(model.forward(xb), yb)
+    model.backward(dlogits)
     opt.step()
     if it == 100:
         sec_per_iter = (time.perf_counter() - started) / 100
         print(f"このPCの見込み: 500回 {sec_per_iter * 500 / 60:.1f}分 / "
               f"1000回 {sec_per_iter * 1000 / 60:.1f}分")
     if it % 250 == 0:
-        with torch.no_grad():
-            xv, yv = get_batch(val_data)
-            vl = F.cross_entropy(model(xv).view(-1, len(chars)), yv.view(-1))
-        print(f"{it:5d}回 | train {loss.item():.3f} | val {vl.item():.3f}")
-        torch.save({"cfg": dict(n_embd=96, n_head=4, n_layer=2, block_size=64),
-                    "vocab": "".join(chars),
-                    "state_dict": model.state_dict()}, f"data/my_ckpt_{it}.pt")
+        xv, yv = get_batch(val_data)
+        vl = cross_entropy(model.forward(xv), yv)[0]
+        print(f"{it:5d}回 | train {loss:.3f} | val {vl:.3f}")
+        save(f"data/my_ckpt_{it}.npz", model, chars, cfg)
 ```
 
 - 250回ごとに val を表示し、**重みを保存する**
@@ -160,7 +157,7 @@ for it in range(1, MAX_ITERS + 1):
 
 | データ | 字数 / 語彙 | val の損失が最小 | 様子 |
 |---|---|---|---|
-| 『吾輩は猫である』 | 32万 / 3,045 | **2,500〜3,500回** | 文体が出る |
+| 『吾輩は猫である』 | 32万 / 3,045 | **約2,500回** | 文体が出る |
 | 『銀河鉄道の夜』 | 3.9万 / 1,050 | **約1,000回** | それ以降は val が上がる |
 
 - ==データが小さいほど、早く val の損失が最小になり、早く過学習する==
@@ -178,22 +175,17 @@ for it in range(1, MAX_ITERS + 1):
 ```{python}
 #| echo: true
 #| eval: false
-import torch
-import torch.nn.functional as F
-from gpt import GPT
+import numpy as np
+from gpt import load
 
 BEST_ITER = 500   # 自分のログで val が最小だった回に変える
-blob = torch.load(f"data/my_ckpt_{BEST_ITER}.pt", weights_only=True)
-model = GPT(vocab_size=len(blob["vocab"]), **blob["cfg"])
-model.load_state_dict(blob["state_dict"])
-model.eval()
-chars = blob["vocab"]
+model, chars, cfg = load(f"data/my_ckpt_{BEST_ITER}.npz")
 stoi = {c: i for i, c in enumerate(chars)}
 
-torch.manual_seed(7)
-idx = torch.tensor([[stoi[c] for c in "その夜"]])
+np.random.seed(7)
+idx = np.array([[stoi[c] for c in "その夜"]])
 out = model.generate(idx, 120, temperature=0.8, top_k=40)
-print("".join(chars[i] for i in out[0].tolist()))
+print("".join(chars[i] for i in out[0]))
 ```
 
 提出するもの：
@@ -228,7 +220,7 @@ m = longest_match(fake, text)
 print(len(m), "字:", m)
 ```
 
-- 参考値：冒頭の生成文 B・D の最長一致は **8字・9字**（よく使われる言い回しの長さ）
+- 参考値：冒頭の生成文 B・D の最長一致は **7字・9字**（よく使われる言い回しの長さ）
 - **原文**を入れると全文が一致する（このコードの動作の確認になる）
 - 文がまるごと一致したら、val が最小になる**前**の重みを選び直すか、temperature を少し上げる
 

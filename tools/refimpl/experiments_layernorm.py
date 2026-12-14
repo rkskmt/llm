@@ -29,8 +29,28 @@ import torch.nn as nn
 import torch.nn.functional as F
 from threadpoolctl import threadpool_limits
 
-from gpt import GPT, Head
-from train_neko import eval_loss, get_batch
+from gpt_torch import GPT, Head
+
+# measured with the PyTorch model (gpt_torch.py); the NumPy gpt.py computes the same
+
+
+def get_batch(data, block_size, batch_size, generator):
+    ix = torch.randint(len(data) - block_size - 1, (batch_size,), generator=generator)
+    x = torch.stack([data[i:i + block_size] for i in ix])
+    y = torch.stack([data[i + 1:i + block_size + 1] for i in ix])
+    return x, y
+
+
+@torch.no_grad()
+def eval_loss(model, data, block_size, generator, n_batches=10):
+    model.eval()
+    losses = []
+    for _ in range(n_batches):
+        x, y = get_batch(data, block_size, 32, generator)
+        logits = model(x)
+        losses.append(F.cross_entropy(logits.view(-1, logits.shape[-1]), y.view(-1)).item())
+    model.train()
+    return sum(losses) / len(losses)
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data" / "runs" / "layernorm"

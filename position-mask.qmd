@@ -20,29 +20,86 @@ self-attention に「ねこがねず」と「こねがねず」（前4文字を�
 
 ```{python}
 #| echo: true
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+#| code-fold: true
+#| code-summary: "これまでのコード（softmax・Linear・Embedding・SelfAttention）"
+import numpy as np
 
-class SelfAttention(nn.Module):
-    def __init__(self, n_embd, head_size):
-        super().__init__()
-        self.query = nn.Linear(n_embd, head_size, bias=False)
-        self.key   = nn.Linear(n_embd, head_size, bias=False)
-        self.value = nn.Linear(n_embd, head_size, bias=False)
+def softmax(s):
+    e = np.exp(s - s.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
+
+class Linear:
+    def __init__(self, n_in, n_out, bias=True):
+        k = 1 / np.sqrt(n_in)                      # 入力が多いほど小さな値から始める
+        self.W = np.random.uniform(-k, k, (n_in, n_out))
+        self.dW = np.zeros_like(self.W)
+        self.b = np.random.uniform(-k, k, n_out) if bias else None
+        self.db = np.zeros_like(self.b) if bias else None
+
+    def params(self):
+        return [(self.W, self.dW)] + ([(self.b, self.db)] if self.b is not None else [])
 
     def forward(self, x):
-        q, k, v = self.query(x), self.key(x), self.value(x)
-        w = F.softmax(q @ k.T / k.shape[-1] ** 0.5, dim=-1)
-        return w @ v
+        self.x = x
+        y = x @ self.W
+        return y + self.b if self.b is not None else y
 
-torch.manual_seed(0)
+    def backward(self, dy):
+        n_in, n_out = self.W.shape
+        self.dW[...] = self.x.reshape(-1, n_in).T @ dy.reshape(-1, n_out)
+        if self.b is not None:
+            self.db[...] = dy.reshape(-1, n_out).sum(axis=0)
+        return dy @ self.W.T
+
+class Embedding:
+    def __init__(self, n, d):
+        self.W = np.random.randn(n, d)
+        self.dW = np.zeros_like(self.W)
+
+    def params(self):
+        return [(self.W, self.dW)]
+
+    def forward(self, idx):
+        self.idx = idx
+        return self.W[idx]                          # 表引き
+
+    def backward(self, dy):
+        self.dW[...] = 0
+        np.add.at(self.dW, self.idx, dy)            # 引いた行にだけ勾配を足す
+
+class SelfAttention:
+    def __init__(self, n_embd, head_size):
+        self.query = Linear(n_embd, head_size, bias=False)   # Wq
+        self.key   = Linear(n_embd, head_size, bias=False)   # Wk
+        self.value = Linear(n_embd, head_size, bias=False)   # Wv
+
+    def params(self):
+        return self.query.params() + self.key.params() + self.value.params()
+
+    def forward(self, x):                          # x: (文字数 T, n_embd)
+        self.q, self.k, self.v = self.query.forward(x), self.key.forward(x), self.value.forward(x)
+        self.scale = 1 / np.sqrt(self.k.shape[-1])
+        s = self.q @ self.k.T * self.scale         # ① 関連度 ＋ ①′ 補正
+        self.w = softmax(s)                        # ② 割合にする
+        return self.w @ self.v                     # ③ 混ぜる
+
+    def backward(self, dout):
+        dw = dout @ self.v.T                       # ③ の逆
+        dv = self.w.T @ dout
+        ds = self.w * (dw - (dw * self.w).sum(axis=-1, keepdims=True)) * self.scale   # ② と ①′ の逆
+        dq, dk = ds @ self.k, ds.T @ self.q        # ① の逆
+        return self.query.backward(dq) + self.key.backward(dk) + self.value.backward(dv)
+```
+
+```{python}
+#| echo: true
+np.random.seed(0)
 sa = SelfAttention(n_embd=8, head_size=4)
-emb = nn.Embedding(10, 8)
+emb = Embedding(10, 8)
 
-tokens   = torch.tensor([3, 1, 4, 1, 5])
-shuffled = torch.tensor([1, 4, 1, 3, 5])            # 前4文字を並べ替え
-diff = (sa(emb(tokens))[-1] - sa(emb(shuffled))[-1]).abs().max()
+tokens   = np.array([3, 1, 4, 1, 5])
+shuffled = np.array([1, 4, 1, 3, 5])            # 前4文字を並べ替え
+diff = np.abs(sa.forward(emb.forward(tokens))[-1] - sa.forward(emb.forward(shuffled))[-1]).max()
 print(f"最後の文字の出力の差: {diff:.1e}")
 ```
 
@@ -85,12 +142,12 @@ C -> D
 
 ```{python}
 #| echo: true
-pos = nn.Embedding(16, 8)                 # 位置番号 0〜15 の埋め込み表
+pos = Embedding(16, 8)                    # 位置番号 0〜15 の埋め込み表
 
 def with_pos(t):
-    return emb(t) + pos(torch.arange(len(t)))
+    return emb.forward(t) + pos.forward(np.arange(len(t)))
 
-diff = (sa(with_pos(tokens))[-1] - sa(with_pos(shuffled))[-1]).abs().max()
+diff = np.abs(sa.forward(with_pos(tokens))[-1] - sa.forward(with_pos(shuffled))[-1]).max()
 print(f"位置を足した後の差: {diff:.4f}")
 ```
 
@@ -110,15 +167,13 @@ import sys
 sys.path.append("tools/refimpl")
 import japanize_matplotlib
 import matplotlib.pyplot as plt
-import torch
 
 from inspect_attention import load_model
 
-torch.set_num_threads(1)
 model_t, chars_t, stoi_t = load_model()
-Pv = model_t.pos_emb.weight.detach()
-Pn = Pv / Pv.norm(dim=1, keepdim=True)
-S = (Pn @ Pn.T).numpy()
+Pv = model_t.pos_emb.W
+Pn = Pv / np.linalg.norm(Pv, axis=1, keepdims=True)
+S = Pn @ Pn.T
 
 fig, ax = plt.subplots(figsize=(5.4, 4.6))
 im = ax.imshow(S, cmap="RdBu_r", vmin=-1, vmax=1)
@@ -131,7 +186,7 @@ plt.show()
 ```
 
 ::: {.callout-note title="結果"}
-- 赤いのは対角線（自分と自分）だけで、==64本はどの2本もほぼ直交している==
+- 赤いのは対角線（自分と自分）だけで、==ほかの組の類似度は小さい==（絶対値の平均は約0.1）
 - 隣の位置どうしも似ていない（対角線のすぐ横も白い）
 :::
 
@@ -164,14 +219,11 @@ plt.show()
 
 ```{python}
 #| echo: true
-import torch
-import torch.nn.functional as F
-
-scores = torch.arange(1.0, 17.0).reshape(4, 4)     # スコアの例
-tril = torch.tril(torch.ones(4, 4))                # 左下三角だけ1
-masked = scores.masked_fill(tril == 0, float("-inf"))
+scores = np.arange(1.0, 17.0).reshape(4, 4)        # スコアの例
+tril = np.tril(np.ones((4, 4), dtype=bool))        # 左下三角だけ True
+masked = np.where(tril, scores, -np.inf)           # True のマスはそのまま、ほかは -∞
 print(masked)
-print(F.softmax(masked, dim=-1).round(decimals=3))
+print(softmax(masked).round(3))
 ```
 
 - softmax では $e^{-\infty} = 0$ なので、未来の重みは**0**になる
@@ -186,7 +238,7 @@ print(F.softmax(masked, dim=-1).round(decimals=3))
 
 ## ヘッド（[Head]{.en}） {#peek-head}
 
-- 位置埋め込みは入口で足すので、attention 側の変更はマスクの2行だけ
+- 位置埋め込みは入口で足すので、attention 側の変更はマスクの行だけ
 - **ヘッド**（[head]{.en}）：因果マスクを入れた self-attention の1単位
 
 ```{.d2 sketch="true" width="92%"}
@@ -202,35 +254,43 @@ X -> QKV -> S -> M -> SM -> O
 
 ```{python}
 #| echo: true
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class Head(nn.Module):
+class Head:
     """マスク付き self-attention（言語モデル用の完成形）"""
 
     def __init__(self, n_embd, head_size, block_size):
-        super().__init__()
-        self.query = nn.Linear(n_embd, head_size, bias=False)
-        self.key   = nn.Linear(n_embd, head_size, bias=False)
-        self.value = nn.Linear(n_embd, head_size, bias=False)
-        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+        self.query = Linear(n_embd, head_size, bias=False)
+        self.key   = Linear(n_embd, head_size, bias=False)
+        self.value = Linear(n_embd, head_size, bias=False)
+        self.tril = np.tril(np.ones((block_size, block_size), dtype=bool))
 
-    def forward(self, x):                            # x: (T, n_embd)
+    def params(self):
+        return self.query.params() + self.key.params() + self.value.params()
+
+    def forward(self, x):                          # x: (T, n_embd)
         T = x.shape[0]
-        q, k, v = self.query(x), self.key(x), self.value(x)
-        w = q @ k.T / k.shape[-1] ** 0.5
-        w = w.masked_fill(self.tril[:T, :T] == 0, float("-inf"))   # 未来は見ない
-        w = F.softmax(w, dim=-1)
-        return w @ v
+        self.q, self.k, self.v = self.query.forward(x), self.key.forward(x), self.value.forward(x)
+        self.scale = 1 / np.sqrt(self.k.shape[-1])
+        s = self.q @ self.k.T * self.scale
+        s = np.where(self.tril[:T, :T], s, -np.inf)     # 未来は見ない
+        self.w = softmax(s)
+        return self.w @ self.v
 
-torch.manual_seed(0)
+    def backward(self, dout):                      # SelfAttention と同じ
+        dw = dout @ self.v.T
+        dv = self.w.T @ dout
+        ds = self.w * (dw - (dw * self.w).sum(axis=-1, keepdims=True)) * self.scale
+        dq, dk = ds @ self.k, ds.T @ self.q
+        return self.query.backward(dq) + self.key.backward(dk) + self.value.backward(dv)
+
+np.random.seed(0)
 head = Head(n_embd=8, head_size=4, block_size=16)
-print(head(torch.randn(5, 8)).shape)
+print(head.forward(np.random.randn(5, 8)).shape)
 ```
 
 - `block_size`：一度に入力できる最大の文字数
-- `register_buffer`：学習しない定数を持たせる
+- `tril`：学習しないので、`params()` には入れない
+- `backward` は `SelfAttention` と同じ
+  - マスクしたマスは重みが0なので、そこへの勾配も0になる
 
 
 ## マスク前後の attention weight
@@ -240,12 +300,11 @@ print(head(torch.randn(5, 8)).shape)
 import japanize_matplotlib
 import matplotlib.pyplot as plt
 
-torch.manual_seed(3)
-x5 = torch.randn(5, 8)
-q, k = head.query(x5), head.key(x5)
-w_raw = F.softmax(q @ k.T / 2.0, dim=-1).detach()
-w_masked = F.softmax((q @ k.T / 2.0).masked_fill(head.tril[:5, :5] == 0, float("-inf")),
-                     dim=-1).detach()
+np.random.seed(3)
+x5 = np.random.randn(5, 8)
+q, k = head.query.forward(x5), head.key.forward(x5)
+w_raw = softmax(q @ k.T / 2.0)
+w_masked = softmax(np.where(head.tril[:5, :5], q @ k.T / 2.0, -np.inf))
 
 fig, axes = plt.subplots(1, 2, figsize=(9.2, 4.0))
 for ax, w, title in [(axes[0], w_raw, "マスクなし（すべての文字を見る）"),
@@ -273,8 +332,8 @@ plt.show()
 ::: {.tweak}
 | 変えること | 何が起きるか |
 |--|--|
-| `masked_fill` の行をコメントアウト | ヒートマップの右上はどうなる？ |
-| `float("-inf")` → `0.0` | 1行目の重みはどうなる？ |
+| `np.where` の行をコメントアウト | ヒートマップの右上はどうなる？ |
+| `-np.inf` → `0.0` | 1行目の重みはどうなる？ |
 | `pos(...)` を足すのをやめる | 並べ替えの実験の差はどうなる？ |
 :::
 
@@ -307,7 +366,7 @@ plt.show()
 
 ### 問題2：コンテキスト長
 
-`Head(n_embd=8, head_size=4, block_size=16)` に **17文字**（`torch.randn(17, 8)`）を入れると何が起きるか。予想してから実行し、エラーの原因を `tril` の形から説明せよ。
+`Head(n_embd=8, head_size=4, block_size=16)` に **17文字**（`np.random.randn(17, 8)`）を入れると何が起きるか。予想してから実行し、エラーの原因を `tril` の形から説明せよ。
 
 1. 実行してエラーメッセージを読む
 2. ChatGPT の仕様にある「コンテキスト長（一度に扱える長さ）」が何で決まるかを、`Head` クラスの中身を根拠に1行で書く
@@ -319,20 +378,17 @@ plt.show()
 #| echo: true
 #| code-fold: true
 #| code-summary: "解答例を見る"
-import torch
-import torch.nn.functional as F
-
 # 問題1
-print(F.softmax(torch.tensor([float("-inf"), 0.0, 0.0]), dim=0))   # (0, 0.5, 0.5)
-print(F.softmax(torch.tensor([0.0, 0.0, 0.0]), dim=0))             # (1/3, 1/3, 1/3)
+print(softmax(np.array([-np.inf, 0.0, 0.0])))   # (0, 0.5, 0.5)
+print(softmax(np.array([0.0, 0.0, 0.0])))       # (1/3, 1/3, 1/3)
 # 0 では重みが付く（同点の候補になる）。重みを0にできるのは -inf だけ
 
 # 問題2
 head17 = Head(n_embd=8, head_size=4, block_size=16)
 try:
-    head17(torch.randn(17, 8))
-except RuntimeError as e:
-    print("RuntimeError:", str(e)[:60], "...")
+    head17.forward(np.random.randn(17, 8))
+except ValueError as e:
+    print("ValueError:", str(e)[:70], "...")
 # tril が 16×16 しかないので、17文字目のマスクが存在しない。
 # コンテキスト長は block_size（マスクと位置埋め込みの表の大きさ）で決まる
 ```
