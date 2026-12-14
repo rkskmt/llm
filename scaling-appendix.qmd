@@ -252,23 +252,31 @@ $N$ が10倍になるごとに、$L - L_\infty$ は同じ割合（$10^{-\alpha}$
 ```{python}
 #| echo: false
 # data/followers.csv: how many accounts have each follower count (tools/fetch_followers.py)
+from matplotlib.ticker import FuncFormatter
+
 table = pd.read_csv("data/followers.csv")
 counts = np.repeat(table["followers"].to_numpy(), table["accounts"].to_numpy())
 counts = np.sort(counts)[::-1]          # one value per account, most-followed first
 rank = np.arange(1, len(counts) + 1)
-
-mid = (rank >= 10) & (rank <= 10_000)
-slope, icpt = np.polyfit(np.log10(rank[mid]), np.log10(counts[mid]), 1)
+head = rank <= len(counts) // 100       # top 1%
+share = counts[head].sum() / counts.sum()
+top = 600                               # the head runs far above this; cut so that the tail shows
 
 fig, ax = plt.subplots(figsize=(7.2, 2.6))
-ax.loglog(rank, counts, color="#5dade2", lw=2.5)
-r = np.array([10, 10_000])
-ax.loglog(r, 10**icpt * r**slope, "--", color="#e74c3c", lw=1.5,
-          label=f"順位10〜1万に当てはめた直線（傾き {slope:.2f}）".replace("-", "−"))
-ax.grid(True, alpha=0.3)
-ax.set_xlabel("フォロワー数の順位（対数目盛）")
-ax.set_ylabel("フォロワー数（対数目盛）")
-ax.legend(fontsize=9, loc="lower left")
+ax.fill_between(rank[head], counts[head], color="#e74c3c", lw=0)
+ax.fill_between(rank[~head], counts[~head], color="#5dade2", lw=0)
+ax.set_xlim(0, len(counts))
+ax.set_ylim(0, top)
+ax.annotate(f"ヘッド（上位1%）：フォロー全体の{share:.0%}\n"
+            f"図の上端を越えて最大{counts[0]:,}まで伸びる",
+            (len(counts) * 0.01, top * 0.97), xytext=(30, -8), textcoords="offset points",
+            va="top", color="#c0392b", arrowprops={"arrowstyle": "->", "color": "#e74c3c"})
+ax.annotate(f"テール（残り99%）：フォロー全体の{1 - share:.0%}",
+            (40_000, 30), xytext=(40, 50), textcoords="offset points",
+            color="#2471a3", arrowprops={"arrowstyle": "->", "color": "#2980b9"})
+ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: "0" if v == 0 else f"{v / 10_000:.0f}万"))
+ax.set_xlabel("フォロワー数の順位")
+ax.set_ylabel("フォロワー数")
 plt.tight_layout()
 plt.show()
 ```
@@ -278,6 +286,25 @@ plt.show()
 - データ：[SNAP Higgs Twitter Dataset](https://snap.stanford.edu/data/higgs-twitter.html)（De Domenicoほか、2013）
 - ヒッグス粒子発見（2012年7月）について投稿した X（旧 Twitter）アカウントどうしのフォローだけを数えた
 :::
+
+
+## ロングテール（[Long Tail]{.en}）
+
+- **ロングテール**（[long tail]{.en}）：順位順に並べたグラフで、右側に長く延びる小さな値の部分
+  - 長い尻尾（tail）に見えることからの名前
+  - **ヘッド**（[head]{.en}）：左側に並ぶ少数の上位
+- テールの1つ1つは小さいが、数が多いので合計は大きい
+  - フォロワー数の図では、テールの合計がヘッドの合計を上回る
+
+
+## ネット通販と LLM のロングテール
+
+- ネット通販は棚の広さに縛られないので、まれにしか売れない商品も並べられる
+  - テールに入る商品も、売上を合計すると大きな市場になる（Anderson、2004）
+- LLM の知識にもロングテールがある
+  - 学習データにまれにしか出てこない事柄ほど、LLM は正しく答えにくい
+  - モデルを大きくすると改善するが、テールの知識に十分答えるには、モデルを何桁も大きくする必要があると推定されている
+  - 原論文：[Large Language Models Struggle to Learn Long-Tail Knowledge](https://arxiv.org/abs/2211.08411)（Kandpalほか、2023）
 
 
 ## この5点の実験とスケーリング則
