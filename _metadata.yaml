@@ -25,3 +25,12 @@ lightbox: auto
 # strokes.
 d2:
   pad: 16
+# Layout of the lecture index and handouts pages: cards, ruled or network.
+lecture-index: network
+# What the lines of the network layout stand for: full (every node to every
+# node of the next layer) or attention (each lecture to every earlier one,
+# weighted).
+network-lines: attention
+# Node size of the network layout (px, 24 to 72): the 9 lectures of the last
+# category make the tallest layer.
+network-node-size: 34
