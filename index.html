@@ -130,6 +130,8 @@
   </style>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="custom.css">
+  <!-- Not deferred: it must set its MathJax hook before MathJax loads. -->
+  <script src="double-struck.js"></script>
   <script>
   // MathJax v2's HTML-CSS renderer (Quarto hardcodes config=TeX-AMS_HTML-full)
   // measures glyph widths in the live DOM, so when its TeX webfonts arrive
@@ -189,7 +191,7 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="a3eb3e81788544634eeeded58bcefc62d8719e73">
+  <meta name="qmd-web-source" content="4b15377a69fb98624c4450eb2ec1f3b4971bccf2">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -201,7 +203,7 @@
 <div class="slide-body">
 <p><a href="./handouts.html" class="pdf-gate" title="配布資料（PDF）">PDF</a></p>
 <div class="idx-lead">
-<p>全15回。「次の1文字を当てる」から始めて、最終回は<strong>推し文豪ボット</strong>（自作GPT）を育てる。</p>
+<p>全15回。次の1文字の予測から始めて、最終回は好きな作家の文章で GPT を訓練する。</p>
 </div>
 <div id="lecture-search">
 <input id="search-input" type="search" placeholder="全文検索 — どの回に出てきたか探せる（例：埋め込み、softmax、temperature）" autocomplete="off">
@@ -215,35 +217,35 @@
 </div>
 <div class="grid cat1">
 <ul>
-<li><a href="./lm-introduction.html">ことばを当てる機械</a></li>
+<li><a href="./lm-introduction.html">言語モデル</a></li>
 </ul>
 </div>
-<div id="架空の地名メーカーを育てる" class="sec cat2">
-架空の地名メーカーを育てる
+<div id="言語モデルの基礎" class="sec cat2">
+言語モデルの基礎
 </div>
 <div class="grid cat2">
 <ul>
-<li><a href="./tokenization.html">文字を数にする</a></li>
-<li><a href="./bigram-counting.html">数えるだけの言語モデル</a></li>
-<li><a href="./bigram-neural.html">学習で当てる</a></li>
-<li><a href="./embeddings.html">ことばの地図</a></li>
-<li><a href="./mlp-lm.html">窓を広げる</a></li>
+<li><a href="./tokenization.html">トークン化</a></li>
+<li><a href="./bigram-counting.html">バイグラム</a></li>
+<li><a href="./bigram-neural.html">ニューラル・バイグラム</a></li>
+<li><a href="./embeddings.html">埋め込み</a></li>
+<li><a href="./mlp-lm.html">MLP 言語モデル</a></li>
 </ul>
 </div>
-<div id="attention-を開けて-gpt-を組む" class="sec cat3">
-Attention を開けて GPT を組む
+<div id="attention-と-gpt" class="sec cat3">
+Attention と GPT
 </div>
 <div class="grid cat3">
 <ul>
-<li><a href="./attention-intuition.html">注目という発想</a></li>
-<li><a href="./attention-qkv.html">Q・K・V を開ける</a></li>
-<li><a href="./position-mask.html">順序とカンニング</a></li>
-<li><a href="./multihead-ffn.html">束ねて、考える</a></li>
-<li><a href="./transformer-block.html">深く積む</a></li>
-<li><a href="./gpt-training.html">小さなGPTを訓練する</a></li>
-<li><a href="./sampling.html">生成を操る</a></li>
-<li><a href="./to-chatgpt.html">ChatGPT までの距離</a></li>
-<li><a href="./bungo-project.html">最終プロジェクト：推し文豪ボット</a></li>
+<li><a href="./attention-intuition.html">Attention</a></li>
+<li><a href="./attention-qkv.html">Self-Attention</a></li>
+<li><a href="./position-mask.html">位置埋め込みと因果マスク</a></li>
+<li><a href="./multihead-ffn.html">Multi-Head Attention と FFN</a></li>
+<li><a href="./transformer-block.html">Transformer ブロック</a></li>
+<li><a href="./gpt-training.html">GPT の訓練</a></li>
+<li><a href="./sampling.html">サンプリング</a></li>
+<li><a href="./to-chatgpt.html">ChatGPT との違い</a></li>
+<li><a href="./bungo-project.html">最終プロジェクト：作家の文体で書く GPT</a></li>
 </ul>
 </div>
 <div id="参考資料-回数外" class="sec">
@@ -251,9 +253,8 @@ Attention を開けて GPT を組む
 </div>
 <div class="grid app">
 <ul>
-<li><a href="./bpe-appendix.html">BPEトークナイザを自作する</a></li>
-<li><a href="./rnn-history-appendix.html">RNN小史 — 記憶を手渡す機械</a></li>
-<li><a href="./scaling-appendix.html">スケーリング則の直感</a></li>
+<li><a href="./bpe-appendix.html">BPE トークナイザ</a></li>
+<li><a href="./scaling-appendix.html">スケーリング則</a></li>
 </ul>
 </div>
 </div>

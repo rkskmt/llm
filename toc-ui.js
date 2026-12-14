@@ -140,11 +140,8 @@
 
     var keyboardPrev = null;
     var slidechangedWired = false;
-
-    function esc(s) {
-      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-                      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
+    // the slide behind each item of the open list: { a: item, sec: section }
+    var drawn = [];
 
     function flatSections() {
       return Array.prototype.slice.call(
@@ -182,27 +179,124 @@
       return (c.textContent || '').replace(/\s+/g, ' ').trim();
     }
 
+    // A title as its slide shows it: the text, and each formula as a copy of
+    // MathJax's rendered output. The copy keeps the typeface, which carries
+    // meaning in a formula (\mathcal{N}, \mathbb{w}); the text of the glyphs
+    // alone would read N and w. Until MathJax has typeset a title, its
+    // formulas are TeX source on the slide, and the copy shows that source;
+    // when MathJax finishes, an open drawer redraws its titles (see
+    // watchMathJax). While MathJax lays a formula out, the output is hidden
+    // (MJXc-processing / MJXc-processed) and the slide shows MathJax's
+    // preview, which MathJax empties once the output shows.
+    // mjx-container / mjx-assistive-mml are MathJax v3; aside.notes are
+    // speaker notes. Returns null for a title with nothing to show.
+    var HIDDEN = 'script, style, .MJX_Assistive_MathML, mjx-assistive-mml, ' +
+                 'aside.notes, .MJXc-processing, .MJXc-processed';
+    var MATH = '.MathJax_CHTML, .MathJax_Preview, mjx-container';
+
+    function titleContent(node) {
+      var out = document.createDocumentFragment();
+      var shown = false;
+      (function copy(el) {
+        for (var c = el.firstChild; c; c = c.nextSibling) {
+          if (c.nodeType === 3) {
+            out.appendChild(document.createTextNode(c.nodeValue.replace(/\s+/g, ' ')));
+            if (/\S/.test(c.nodeValue)) shown = true;
+          } else if (c.nodeType === 1 && !c.matches(HIDDEN)) {
+            if (c.matches(MATH)) {
+              var m = mathCopy(c);
+              out.appendChild(m);
+              if (/\S/.test(m.textContent)) shown = true;
+            } else {
+              copy(c);
+            }
+          }
+        }
+      })(node);
+      return shown ? out : null;
+    }
+
+    // MathJax finds its output by id, so the copy carries none; and the
+    // formula is no tab stop of its own inside the drawer's link. The copy
+    // has no event handlers: MathJax sets them as properties, which
+    // cloneNode leaves behind.
+    function mathCopy(el) {
+      var c = el.cloneNode(true);
+      var marked = [c].concat(Array.prototype.slice.call(c.querySelectorAll('[id], [tabindex]')));
+      for (var i = 0; i < marked.length; i++) {
+        marked[i].removeAttribute('id');
+        marked[i].removeAttribute('tabindex');
+      }
+      return c;
+    }
+
     function slideLabel(sec) {
       // break/divider slides carry their text in .break-title, not the heading
       var bt = sec.querySelector('.break-title');
       if (bt) {
-        var btText = visibleText(bt);
-        if (btText) return { text: btText, kind: 'break' };
+        var btContent = titleContent(bt);
+        if (btContent) return { content: btContent, kind: 'break' };
       }
       var h = sec.querySelector('h1, h2, h3');
       if (h) {
-        var hText = visibleText(h);
-        if (hText) {
+        var hContent = titleContent(h);
+        if (hContent) {
           var isDivider = sec.classList.contains('break-slide') || h.tagName === 'H1';
-          return { text: hText, kind: isDivider ? 'break' : 'slide' };
+          return { content: hContent, kind: isDivider ? 'break' : 'slide' };
         }
       }
       // untitled slide: first bit of body text so it is still recognizable
       var t = visibleText(sec);
       return {
-        text: t ? t.slice(0, 42) + (t.length > 42 ? '…' : '') : T.untitled,
+        content: document.createTextNode(t ? t.slice(0, 42) + (t.length > 42 ? '…' : '') : T.untitled),
         kind: 'untitled'
       };
+    }
+
+    // (Re)draw the title of a list item from its slide
+    function setTitle(a, sec) {
+      var lab = slideLabel(sec);
+      a.classList.remove('toc-item-break', 'toc-item-slide', 'toc-item-untitled');
+      a.classList.add('toc-item-' + lab.kind);
+      var title = a.querySelector('.toc-title');
+      title.textContent = '';
+      title.appendChild(lab.content);
+    }
+
+    function redrawTitles() {
+      if (!isOpen()) return;
+      for (var i = 0; i < drawn.length; i++) setTitle(drawn[i].a, drawn[i].sec);
+    }
+
+    // MathJax loads from a CDN and typesets the deck after the page is up, so
+    // the drawer can open while its titles still hold TeX source. Whenever
+    // MathJax finishes typesetting (the deck at load, a slide later), an open
+    // drawer redraws its titles. MathJax v2 takes such hooks at startup from
+    // window.MathJax, which is a configuration object until MathJax.js runs
+    // (double-struck.js hooks in the same way); once it has run, MathJax.Hub
+    // takes them directly. An error is logged and goes no further: these
+    // functions run inside MathJax's startup and typesetting.
+    function watchMathJax() {
+      var hook = function () {
+        try {
+          if (!window.MathJax || !MathJax.Hub || !MathJax.Hub.Register) return;
+          MathJax.Hub.Register.MessageHook('End Process', function () {
+            try { redrawTitles(); } catch (e) { console.error('toc-ui.js:', e); }
+          });
+        } catch (e) { console.error('toc-ui.js:', e); }
+      };
+      var config = window.MathJax;
+      if (config && config.Hub) {
+        hook();
+        return;
+      }
+      config = config || {};
+      var authorInit = config.AuthorInit;
+      config.AuthorInit = function () {
+        if (typeof authorInit === 'function') authorInit.apply(this, arguments);
+        hook();
+      };
+      window.MathJax = config;
     }
 
     function badgeDots(sec) {
@@ -254,6 +348,7 @@
       var countEl = document.getElementById('toc-count');
       if (!listEl || !window.Reveal || !Reveal.getIndices) return null;
       listEl.innerHTML = '';
+      drawn = [];
       var current = null;
       try { current = Reveal.getCurrentSlide(); } catch (e) {}
       var secs = flatSections();
@@ -262,14 +357,15 @@
       secs.forEach(function (sec, i) {
         var indices;
         try { indices = Reveal.getIndices(sec); } catch (e) { return; }
-        var lab = slideLabel(sec);
         var a = document.createElement('a');
-        a.className = 'toc-item toc-item-' + lab.kind;
+        a.className = 'toc-item';
         a.href = '#/' + indices.h + (indices.v ? '/' + indices.v : '');
         a.innerHTML =
           '<span class="toc-num">' + (i + 1) + '</span>' +
-          '<span class="toc-title">' + esc(lab.text) + '</span>' +
+          '<span class="toc-title"></span>' +
           badgeDots(sec);
+        setTitle(a, sec);
+        drawn.push({ a: a, sec: sec });
         if (sec === current) {
           a.classList.add('toc-current');
           currentItem = a;
@@ -408,6 +504,8 @@
         createButton();
       } catch (e) {}
     }
+
+    try { watchMathJax(); } catch (e) { console.error('toc-ui.js:', e); }
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', setup);

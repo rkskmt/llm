@@ -1,0 +1,63 @@
+{
+ "blas": [
+  [
+   "openblas",
+   "libopenblasp-r0.3.33.so",
+   28
+  ],
+  [
+   "openmp",
+   "libgomp.so.1.0.0",
+   14
+  ]
+ ],
+ "cfg": {
+  "n_embd": 96,
+  "n_head": 4,
+  "n_layer": 2,
+  "block_size": 64,
+  "batch": 32,
+  "vocab": 3045
+ },
+ "iters_timed": 50,
+ "blas_during_1thread": [
+  [
+   "openblas",
+   "libopenblasp-r0.3.33.so",
+   1
+  ],
+  [
+   "openmp",
+   "libgomp.so.1.0.0",
+   1
+  ]
+ ],
+ "torch_1thread": {
+  "mean_ms": 94.9,
+  "median_ms": 92.9,
+  "min_ms": 83.2,
+  "max_ms": 114.3
+ },
+ "numpy_1thread": {
+  "mean_ms": 96.1,
+  "median_ms": 94.6,
+  "min_ms": 90.3,
+  "max_ms": 109.6,
+  "split_mean_ms": {
+   "forward_and_loss": 47.1,
+   "backward": 46.0,
+   "adamw_step": 3.1
+  }
+ },
+ "numpy_default_threads": {
+  "mean_ms": 105.9,
+  "median_ms": 91.5,
+  "min_ms": 68.3,
+  "max_ms": 164.6,
+  "split_mean_ms": {
+   "forward_and_loss": 59.5,
+   "backward": 41.0,
+   "adamw_step": 5.4
+  }
+ }
+}

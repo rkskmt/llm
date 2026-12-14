@@ -13,7 +13,7 @@
   <meta name="generator" content="quarto-1.10.19">
 
   <meta name="author" content="rkskmt">
-  <title>LLM Lectures – 小さなGPTを訓練する</title>
+  <title>LLM Lectures – GPT の訓練</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimal-ui">
@@ -199,6 +199,8 @@
   </style>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="custom.css">
+  <!-- Not deferred: it must set its MathJax hook before MathJax loads. -->
+  <script src="double-struck.js"></script>
   <script>
   // MathJax v2's HTML-CSS renderer (Quarto hardcodes config=TeX-AMS_HTML-full)
   // measures glyph widths in the live DOM, so when its TeX webfonts arrive
@@ -258,15 +260,15 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="c767421b0d82275d5a97f7a2f19a6e1f0ca063d1">
+  <meta name="qmd-web-source" content="2b2b4e708334f74d962b85a31a018c2d89dc4850">
 </head>
 <body class="quarto-light">
   <div class="reveal">
     <div class="slides">
 
 <section id="title-slide" class="quarto-title-block center">
-  <h1 class="title">小さなGPTを訓練する</h1>
-  <p class="subtitle">32万字を流し込んで、火を入れる</p>
+  <h1 class="title">GPT の訓練</h1>
+  <p class="subtitle">『吾輩は猫である』32万字で学習する</p>
 
 <div class="quarto-title-authors">
 <div class="quarto-title-author">
@@ -277,12 +279,12 @@ rkskmt
 </div>
 
 </section>
-<section id="前回の振り返り" class="slide level2">
-<h2>前回の振り返り</h2>
+<section id="ここまで" class="slide level2">
+<h2>ここまで</h2>
 <div class="slide-body">
 <ul>
-<li>GPT の全身が完成した：埋め込み → ブロック×2 → 語彙スコア。<strong>約82万パラメータ</strong></li>
-<li>ただし中身はまだ乱数 — 今日、『吾輩は猫である』<strong>32万字</strong>を流し込んで学習させる</li>
+<li>GPT：埋め込み → ブロック×2 → 語彙スコア（<strong>約82万パラメータ</strong>）</li>
+<li>パラメータはまだ初期値（乱数）なので、『吾輩は猫である』<strong>32万字</strong>で学習する</li>
 </ul>
 <div class="callout callout-note callout-titled callout-style-default">
 <div class="callout-body">
@@ -293,28 +295,31 @@ rkskmt
 <p><strong>ノート</strong></p>
 </div>
 <div class="callout-content">
-<p>今日から前回組んだクラス一式を <code>gpt.py</code> として使う。 <a href="tools/refimpl/gpt.py">gpt.py</a> をダウンロードして、自分のスクリプトと同じフォルダに置く。</p>
+<ul>
+<li>これまでに組んだクラスを、<code>gpt.py</code> として使う</li>
+<li><a href="tools/refimpl/gpt.py">gpt.py</a> をダウンロードして、自分のスクリプトと同じフォルダに置く</li>
+</ul>
 </div>
 </div>
 </div>
 </div>
 </section>
-<section id="訓練データの形-1枚で64問" class="slide level2">
-<h2>訓練データの形 — 1枚で64問</h2>
+<section id="訓練データの形" class="slide level2">
+<h2>訓練データの形</h2>
 <div class="slide-body">
 <ul>
 <li>文章を <strong>64文字</strong>（<code>block_size</code>）ずつ切り出し、「1文字ずらし」を正解にする</li>
 </ul>
-<div id="68360c86" class="cell" data-execution_count="2">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> torch</span>
+<div id="b7d4e023" class="cell" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a aria-label="2"></a></span>
 <span id="cb1-3"><a aria-label="3"></a>text <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/neko.txt"</span>, encoding<span class="op">=</span><span class="st">"utf-8"</span>).read()</span>
 <span id="cb1-4"><a aria-label="4"></a>chars <span class="op">=</span> <span class="bu">sorted</span>(<span class="bu">set</span>(text))</span>
 <span id="cb1-5"><a aria-label="5"></a>stoi <span class="op">=</span> {c: i <span class="cf">for</span> i, c <span class="kw">in</span> <span class="bu">enumerate</span>(chars)}</span>
 <span id="cb1-6"><a aria-label="6"></a></span>
-<span id="cb1-7"><a aria-label="7"></a>data <span class="op">=</span> torch.tensor([stoi[c] <span class="cf">for</span> c <span class="kw">in</span> text])</span>
+<span id="cb1-7"><a aria-label="7"></a>data <span class="op">=</span> np.array([stoi[c] <span class="cf">for</span> c <span class="kw">in</span> text])</span>
 <span id="cb1-8"><a aria-label="8"></a>n <span class="op">=</span> <span class="bu">int</span>(<span class="bu">len</span>(data) <span class="op">*</span> <span class="fl">0.9</span>)</span>
-<span id="cb1-9"><a aria-label="9"></a>train_data, val_data <span class="op">=</span> data[:n], data[n:]    <span class="co"># 採点用の1割は隠しておく</span></span>
+<span id="cb1-9"><a aria-label="9"></a>train_data, val_data <span class="op">=</span> data[:n], data[n:]    <span class="co"># 最後の1割は検証用（学習に使わない）</span></span>
 <span id="cb1-10"><a aria-label="10"></a></span>
 <span id="cb1-11"><a aria-label="11"></a>x <span class="op">=</span> data[:<span class="dv">8</span>]                                  <span class="co"># 短い例で仕組みを見る</span></span>
 <span id="cb1-12"><a aria-label="12"></a>y <span class="op">=</span> data[<span class="dv">1</span>:<span class="dv">9</span>]</span>
@@ -330,184 +335,165 @@ rkskmt
 </div>
 </div>
 <ul>
-<li>入力の各位置に「その次の文字」が正解として並ぶ</li>
-<li>因果マスクのおかげで、<span class="hl">64文字の1枚が「次を当てる問題」64問ぶん</span>になる — 前回のマスクはこのための仕込みだった</li>
+<li>入力の各位置の正解は、次の文字</li>
+<li>因果マスクがあるので、<span class="hl">64文字の入力1つから、次の文字の予測64個</span>を同時に学習できる</li>
 </ul>
 </div>
 </section>
 <section id="ミニバッチを切り出す" class="slide level2">
 <h2>ミニバッチを切り出す</h2>
 <div class="slide-body">
-<div id="09cc0401" class="cell" data-execution_count="3">
+<div id="64ea108e" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="kw">def</span> get_batch(data, block_size<span class="op">=</span><span class="dv">64</span>, batch_size<span class="op">=</span><span class="dv">32</span>):</span>
-<span id="cb3-2"><a aria-label="2"></a>    ix <span class="op">=</span> torch.randint(<span class="bu">len</span>(data) <span class="op">-</span> block_size <span class="op">-</span> <span class="dv">1</span>, (batch_size,))</span>
-<span id="cb3-3"><a aria-label="3"></a>    x <span class="op">=</span> torch.stack([data[i:i <span class="op">+</span> block_size] <span class="cf">for</span> i <span class="kw">in</span> ix])</span>
-<span id="cb3-4"><a aria-label="4"></a>    y <span class="op">=</span> torch.stack([data[i <span class="op">+</span> <span class="dv">1</span>:i <span class="op">+</span> block_size <span class="op">+</span> <span class="dv">1</span>] <span class="cf">for</span> i <span class="kw">in</span> ix])</span>
+<span id="cb3-2"><a aria-label="2"></a>    ix <span class="op">=</span> np.random.randint(<span class="bu">len</span>(data) <span class="op">-</span> block_size <span class="op">-</span> <span class="dv">1</span>, size<span class="op">=</span>batch_size)</span>
+<span id="cb3-3"><a aria-label="3"></a>    x <span class="op">=</span> np.stack([data[i:i <span class="op">+</span> block_size] <span class="cf">for</span> i <span class="kw">in</span> ix])</span>
+<span id="cb3-4"><a aria-label="4"></a>    y <span class="op">=</span> np.stack([data[i <span class="op">+</span> <span class="dv">1</span>:i <span class="op">+</span> block_size <span class="op">+</span> <span class="dv">1</span>] <span class="cf">for</span> i <span class="kw">in</span> ix])</span>
 <span id="cb3-5"><a aria-label="5"></a>    <span class="cf">return</span> x, y</span>
 <span id="cb3-6"><a aria-label="6"></a></span>
 <span id="cb3-7"><a aria-label="7"></a>xb, yb <span class="op">=</span> get_batch(train_data)</span>
 <span id="cb3-8"><a aria-label="8"></a><span class="bu">print</span>(xb.shape, yb.shape)     <span class="co"># (32文, 64文字) が2組</span></span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>torch.Size([32, 64]) torch.Size([32, 64])</code></pre>
+<pre><code>(32, 64) (32, 64)</code></pre>
 </div>
 </div>
 <ul>
-<li>ランダムな一部だけで1歩、の<a href="./embeddings.html#peek-minibatch" class="peek">ミニバッチ</a>をここでも使う。1バッチ＝32×64＝<strong>2,048問</strong></li>
-<li><code>torch.stack</code> は同じ形のテンソル（<span class="en">tensor</span>）を<strong>重ねて1段上の次元を作る</strong>：64文字の棒32本 → (32, 64) の板</li>
+<li><a href="./embeddings.html#peek-minibatch" class="peek">ミニバッチ</a>を使う（1バッチ＝32×64＝<strong>2,048個</strong>の予測）</li>
+<li><code>np.stack</code>：同じ形の配列を<strong>重ねて次元を1つ増やす</strong>（長さ64のベクトル32本 → (32, 64)）</li>
 </ul>
 </div>
 </section>
 <section id="peek-gpt-train" class="slide level2">
-<h2>火入れ — 300回だけ回してみる</h2>
+<h2>300回だけ訓練する</h2>
 <div class="slide-body">
 <div id="frz-train" class="cell" data-execution_count="4">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a aria-label="1"></a><span class="im">import</span> torch.nn.functional <span class="im">as</span> F</span>
-<span id="cb5-2"><a aria-label="2"></a><span class="im">from</span> gpt <span class="im">import</span> GPT</span>
-<span id="cb5-3"><a aria-label="3"></a></span>
-<span id="cb5-4"><a aria-label="4"></a>torch.set_num_threads(<span class="dv">1</span>)                     <span class="co"># CPUではこの方が速いことが多い</span></span>
-<span id="cb5-5"><a aria-label="5"></a>torch.manual_seed(<span class="dv">42</span>)</span>
-<span id="cb5-6"><a aria-label="6"></a>model <span class="op">=</span> GPT(vocab_size<span class="op">=</span><span class="bu">len</span>(chars), n_embd<span class="op">=</span><span class="dv">96</span>, n_head<span class="op">=</span><span class="dv">4</span>, n_layer<span class="op">=</span><span class="dv">2</span>, block_size<span class="op">=</span><span class="dv">64</span>)</span>
-<span id="cb5-7"><a aria-label="7"></a>opt <span class="op">=</span> torch.optim.AdamW(model.parameters(), lr<span class="op">=</span><span class="fl">1e-3</span>)</span>
-<span id="cb5-8"><a aria-label="8"></a></span>
-<span id="cb5-9"><a aria-label="9"></a><span class="cf">for</span> it <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">301</span>):</span>
-<span id="cb5-10"><a aria-label="10"></a>    xb, yb <span class="op">=</span> get_batch(train_data)</span>
-<span id="cb5-11"><a aria-label="11"></a>    opt.zero_grad()</span>
-<span id="cb5-12"><a aria-label="12"></a>    logits <span class="op">=</span> model(xb)                                    <span class="co"># (32, 64, 3045)</span></span>
-<span id="cb5-13"><a aria-label="13"></a>    loss <span class="op">=</span> F.cross_entropy(logits.view(<span class="op">-</span><span class="dv">1</span>, <span class="bu">len</span>(chars)),   <span class="co"># 2,048問まとめて採点</span></span>
-<span id="cb5-14"><a aria-label="14"></a>                           yb.view(<span class="op">-</span><span class="dv">1</span>))</span>
-<span id="cb5-15"><a aria-label="15"></a>    loss.backward()</span>
-<span id="cb5-16"><a aria-label="16"></a>    opt.step()</span>
-<span id="cb5-17"><a aria-label="17"></a>    <span class="cf">if</span> it <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">100</span>, <span class="dv">200</span>, <span class="dv">300</span>):</span>
-<span id="cb5-18"><a aria-label="18"></a>        <span class="bu">print</span>(<span class="ss">f"更新 </span><span class="sc">{</span>it<span class="sc">:3d}</span><span class="ss">回 | Loss: </span><span class="sc">{</span>loss<span class="sc">.</span>item()<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a aria-label="1"></a><span class="im">from</span> gpt <span class="im">import</span> GPT, AdamW, cross_entropy, softmax</span>
+<span id="cb5-2"><a aria-label="2"></a></span>
+<span id="cb5-3"><a aria-label="3"></a>np.random.seed(<span class="dv">42</span>)</span>
+<span id="cb5-4"><a aria-label="4"></a>model <span class="op">=</span> GPT(vocab_size<span class="op">=</span><span class="bu">len</span>(chars), n_embd<span class="op">=</span><span class="dv">96</span>, n_head<span class="op">=</span><span class="dv">4</span>, n_layer<span class="op">=</span><span class="dv">2</span>, block_size<span class="op">=</span><span class="dv">64</span>)</span>
+<span id="cb5-5"><a aria-label="5"></a>opt <span class="op">=</span> AdamW(model.params(), lr<span class="op">=</span><span class="fl">1e-3</span>)</span>
+<span id="cb5-6"><a aria-label="6"></a></span>
+<span id="cb5-7"><a aria-label="7"></a><span class="cf">for</span> it <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">301</span>):</span>
+<span id="cb5-8"><a aria-label="8"></a>    xb, yb <span class="op">=</span> get_batch(train_data)</span>
+<span id="cb5-9"><a aria-label="9"></a>    logits <span class="op">=</span> model.forward(xb)                 <span class="co"># (32, 64, 3045)</span></span>
+<span id="cb5-10"><a aria-label="10"></a>    loss, dlogits <span class="op">=</span> cross_entropy(logits, yb)  <span class="co"># 2,048個の予測の損失をまとめて計算</span></span>
+<span id="cb5-11"><a aria-label="11"></a>    model.backward(dlogits)</span>
+<span id="cb5-12"><a aria-label="12"></a>    opt.step()</span>
+<span id="cb5-13"><a aria-label="13"></a>    <span class="cf">if</span> it <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">100</span>, <span class="dv">200</span>, <span class="dv">300</span>):</span>
+<span id="cb5-14"><a aria-label="14"></a>        <span class="bu">print</span>(<span class="ss">f"更新 </span><span class="sc">{</span>it<span class="sc">:3d}</span><span class="ss">回 | Loss: </span><span class="sc">{</span>loss<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="0eda012e" class="cell" data-execution_count="5">
+<div id="7d339959" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-stdout">
-<pre><code>更新   1回 | Loss: 8.2259
-更新 100回 | Loss: 4.9774
-更新 200回 | Loss: 4.2422
-更新 300回 | Loss: 4.1337</code></pre>
+<pre><code>更新   1回 | Loss: 8.1778
+更新 100回 | Loss: 4.9580
+更新 200回 | Loss: 4.2768
+更新 300回 | Loss: 4.2473</code></pre>
 </div>
 </div>
 <ul>
-<li><a href="./bigram-neural.html#peek-3beat" class="peek">3拍子</a>の学習ループは<strong>一字一句このまま</strong> — モデルが GPT になっただけ</li>
-<li><code>view(-1, V)</code> は並べ直しだけ：(32, 64, 3045) の答案の束を「2,048行の答案リスト」にして交差エントロピーへ</li>
-<li>初期損失は約8.2（<span class="math inline">\(=\ln 3045\)</span>、何も知らない状態の罰点）。そこから一気に転がり落ちる</li>
+<li><a href="./bigram-neural.html#peek-3beat" class="peek">学習ループ</a>は<strong>そのまま</strong>で、モデルが GPT になっただけ</li>
+<li><code>view(-1, V)</code>：(32, 64, 3045) を (2048, 3045) に並べ直して、交差エントロピーに渡す</li>
+<li>初期の損失は約8.2（<span class="math inline">\(=\ln 3045\)</span>、すべての文字が等確率のときの損失）で、そこから大きく下がる</li>
 </ul>
 </div>
 </section>
-<section id="生成してみる-300回時点の実力" class="slide level2">
-<h2>生成してみる — 300回時点の実力</h2>
+<section id="回の時点で生成する" class="slide level2">
+<h2>300回の時点で生成する</h2>
 <div class="slide-body">
 <div id="frz-generate" class="cell" data-execution_count="6">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a aria-label="1"></a><span class="at">@torch.no_grad</span>()</span>
-<span id="cb7-2"><a aria-label="2"></a><span class="kw">def</span> generate(model, prompt, n):</span>
-<span id="cb7-3"><a aria-label="3"></a>    idx <span class="op">=</span> torch.tensor([[stoi[c] <span class="cf">for</span> c <span class="kw">in</span> prompt]])</span>
-<span id="cb7-4"><a aria-label="4"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(n):</span>
-<span id="cb7-5"><a aria-label="5"></a>        logits <span class="op">=</span> model(idx[:, <span class="op">-</span><span class="dv">64</span>:])[:, <span class="op">-</span><span class="dv">1</span>, :]   <span class="co"># 見えるのは直近64文字まで</span></span>
-<span id="cb7-6"><a aria-label="6"></a>        probs <span class="op">=</span> F.softmax(logits, dim<span class="op">=-</span><span class="dv">1</span>)</span>
-<span id="cb7-7"><a aria-label="7"></a>        idx <span class="op">=</span> torch.cat([idx, torch.multinomial(probs, <span class="dv">1</span>)], dim<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb7-8"><a aria-label="8"></a>    <span class="cf">return</span> <span class="st">""</span>.join(chars[i] <span class="cf">for</span> i <span class="kw">in</span> idx[<span class="dv">0</span>].tolist())</span>
-<span id="cb7-9"><a aria-label="9"></a></span>
-<span id="cb7-10"><a aria-label="10"></a>torch.manual_seed(<span class="dv">0</span>)</span>
-<span id="cb7-11"><a aria-label="11"></a><span class="bu">print</span>(generate(model, <span class="st">"吾輩は"</span>, <span class="dv">80</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a aria-label="1"></a><span class="kw">def</span> generate(model, prompt, n):</span>
+<span id="cb7-2"><a aria-label="2"></a>    idx <span class="op">=</span> np.array([[stoi[c] <span class="cf">for</span> c <span class="kw">in</span> prompt]])</span>
+<span id="cb7-3"><a aria-label="3"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb7-4"><a aria-label="4"></a>        logits <span class="op">=</span> model.forward(idx[:, <span class="op">-</span><span class="dv">64</span>:])[:, <span class="op">-</span><span class="dv">1</span>, :]   <span class="co"># 入力は直近64文字まで</span></span>
+<span id="cb7-5"><a aria-label="5"></a>        nxt <span class="op">=</span> np.random.choice(<span class="bu">len</span>(chars), p<span class="op">=</span>softmax(logits)[<span class="dv">0</span>])</span>
+<span id="cb7-6"><a aria-label="6"></a>        idx <span class="op">=</span> np.concatenate([idx, [[nxt]]], axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb7-7"><a aria-label="7"></a>    <span class="cf">return</span> <span class="st">""</span>.join(chars[i] <span class="cf">for</span> i <span class="kw">in</span> idx[<span class="dv">0</span>])</span>
+<span id="cb7-8"><a aria-label="8"></a></span>
+<span id="cb7-9"><a aria-label="9"></a>np.random.seed(<span class="dv">0</span>)</span>
+<span id="cb7-10"><a aria-label="10"></a><span class="bu">print</span>(generate(model, <span class="st">"吾輩は"</span>, <span class="dv">80</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="84e7dfbc" class="cell" data-execution_count="7">
+<div id="aa1eee19" class="cell" data-execution_count="7">
 <div class="cell-output cell-output-stdout">
-<pre><code>吾輩はある。何味へ本からるは食うだんがいて元も主人が厭を…死の湯のごと、超吾輩分化なん一来出であると云うと行る前将に田のして武濶士だ、飴る悟衛時はよこは驚りま早ってで</code></pre>
+<pre><code>吾輩は先生を愛するしょ奥に相後ー色きく、笑り紳遅密ら同じゃい方の事で云うに、始ンイ違もの伝をして出しじゃってす誤だいぜのは不予とうのだ」
+「いる。障を食って、であら、</code></pre>
 </div>
 </div>
 <ul>
-<li>自己回帰の生成ループは<strong>バイグラムの回と同じ考え方</strong>：出た文字を入力の尻に足して繰り返す</li>
-<li>まだ怪しい。だがもう「日本語の音」はしはじめている — ここから先は回数の勝負</li>
+<li>生成はバイグラムと同じ自己回帰：選んだ文字を入力の末尾に足して繰り返す</li>
+<li>まだ文にはならないが、日本語らしい音の並びになり始めている</li>
 </ul>
 </div>
 </section>
-<section id="言葉を覚えていく定点観測" class="slide level2">
-<h2>言葉を覚えていく定点観測</h2>
+<section id="訓練の途中で生成した文" class="slide level2">
+<h2>訓練の途中で生成した文</h2>
 <div class="slide-body">
-<p>同じスクリプト（<a href="tools/refimpl/train_neko.py">train_neko.py</a>）を回し続け、節目ごとに生成させた記録：</p>
-<div title="0回（乱数のまま）">
+<p>同じスクリプト（<a href="tools/refimpl/train_neko.py">train_neko.py</a>）で訓練を続け、途中で生成した文：</p>
+<div title="0回（初期値のまま）">
 <div class="callout callout-note callout-titled callout-style-default">
 <div class="callout-body">
 <div class="callout-title">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
-<p><strong>0回（乱数のまま）</strong></p>
+<p><strong>0回（初期値のまま）</strong></p>
 </div>
 <div class="callout-content">
-<p>寺吹瞳麼Q次軒融亡項多忙鴻武箝未肯美汚ヘ煙促喪襟欣銷京紫胎篤銅狎撮腹杭棄羊骨絞煉果物孤葵層幣穴姿他娘誦磯持……</p>
+<p>久虞普脹鰻淫沌丁害欧総褒抱ロ展鉄噛曇隈ご瘋顎埼滞鋳元涎苛簾格唾欧懲枉惜贈蕎座牌宰東惹竜慵杓聚放釘収般斎斥祇……</p>
 </div>
 </div>
 </div>
 </div>
-<div title="50回 — ひらがなと句読点を発見">
+<div title="50回：ひらがなと句読点が出る">
 <div class="callout callout-note callout-titled callout-style-default">
 <div class="callout-body">
 <div class="callout-title">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
-<p><strong>50回 — ひらがなと句読点を発見</strong></p>
+<p><strong>50回：ひらがなと句読点が出る</strong></p>
 </div>
 <div class="callout-content">
-<p>だなり大ではて融んて多こょ武箝未そに汚。をるしずせ銷っの大が御や。ててて時す。な果物のとう幣てる今…い。持ののてあ師合面たでけっん……</p>
+<p>」出なん配はの「すのれ吹で「た狂こに細、よ螂しは理うの五るにこのでにで崩今だもたにてるでにサと然が両なとりはと……</p>
 </div>
 </div>
 </div>
 </div>
-<div title="500回 — 言葉のかけらが出る">
+<div title="500回：単語の一部が出る">
 <div class="callout callout-note callout-titled callout-style-default">
 <div class="callout-body">
 <div class="callout-title">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
-<p><strong>500回 — 言葉のかけらが出る</strong></p>
+<p><strong>500回：単語の一部が出る</strong></p>
 </div>
 <div class="callout-content">
-<p>「なりゃでは、融んだ多忙いわんです。汚ヘを促しずせている大き御やり腹の男時はなさ。物を受けると云っている。第存に待し合面白いけに区物を食え」……</p>
+<p>思えら遠得ない。もは溌にかっている所から見きも構うでも上になけながしゃんだが」「今度は恐ねよ」「だからない、いに今日消君うから」……</p>
 </div>
 </div>
 </div>
 </div>
-<div title="2,000回 — 文の形になる">
+<div title="2,000回：文の形になる">
 <div class="callout callout-note callout-titled callout-style-default">
 <div class="callout-body">
 <div class="callout-title">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
-<p><strong>2,000回 — 文の形になる</strong></p>
+<p><strong>2,000回：文の形になる</strong></p>
 </div>
 <div class="callout-content">
-<p>果物を受けるところだと椽側のごとく眼を面白いかに区別らしておく。群鶴館なのみなんだ。それから感心みたら君の下へはもっとよい切って行きっと正おると間違える。吾輩は……</p>
-</div>
-</div>
-</div>
-</div>
-<div title="10,000回">
-<div class="callout callout-note callout-titled callout-style-default">
-<div class="callout-body">
-<div class="callout-title">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<p><strong>10,000回</strong></p>
-</div>
-<div class="callout-content">
-<p>「なるほどは、融突然多忙ですよ。それじゃ、私しゃボイがメンチボーの御師匠さんが、果物を一層の通り今日に至るまで遠征を入れた時改急に一生懸命になって上げなければ……</p>
+<p>折れまと云うが、今日学拠が上野に住んがまるですよ。人間は全く侮辱でおりました」「出ると多って、御医者は全く――少し御飯をおくましょに聞き尻がすのはね、どうしたね。……</p>
 </div>
 </div>
 </div>
 </div>
 <ul>
-<li>文字 → かな → 単語 → 文 — <span class="hl">人間の子どもと同じ順番</span>で言葉を覚えていく</li>
+<li>生成文は<span class="hl">ばらばらの文字 → かな → 単語 → 文</span>の順に変わる</li>
 </ul>
 </div>
 </section>
-<section id="質問10000回回すと何が起きる" class="slide level2">
-<h2>質問：10,000回回すと何が起きる？</h2>
+<section id="回訓練したときの損失" class="slide level2">
+<h2>4,500回訓練したときの損失</h2>
 <div class="slide-body">
 <div title="質問">
 <div class="callout callout-important callout-titled callout-style-default">
@@ -519,13 +505,13 @@ rkskmt
 <p><strong>質問</strong></p>
 </div>
 <div class="callout-content">
-<p>損失のグラフはどうなっていると思う？ 訓練データ（見た文章）と、隠しておいた1割（初見の文章）の<strong>2本の線</strong>を想像してから、めくる。</p>
+<p>訓練データと、学習に使わなかった1割（検証データ）の損失は、それぞれどう変わる？</p>
 </div>
 </div>
 </div>
 </div>
 <div class="fragment">
-<div id="363cc4e9" class="cell" data-execution_count="8">
+<div id="54bba042" class="cell" data-execution_count="8">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -537,22 +523,19 @@ rkskmt
 </div>
 <div class="fragment">
 <ul>
-<li><strong>val は途中で底を打ち、その後は悪化</strong> — train だけが下がり続ける</li>
-<li>32万字を10,000回で<strong>約64周</strong>も読んだ（<span class="math inline">\(10000 \times 2048 \div 321139\)</span>）— 同じ本の読みすぎ</li>
+<li><strong>val は途中から上がる</strong>（train は下がり続ける）</li>
+<li>4,500回で32万字を<strong>約29周</strong>した（<span class="math inline">\(4500 \times 2048 \div 321139\)</span>）</li>
 </ul>
 </div>
 </div>
 </section>
 <section id="peek-earlystop" class="slide level2">
-<h2>過学習、最終決戦</h2>
+<h2>早期終了（<span class="en">Early Stopping</span>）</h2>
 <div class="slide-body">
 <ul>
-<li>地名MLPの回とまったく同じ形（<a href="./mlp-lm.html#peek-overfit" class="peek">過学習</a>）が、GPT でも出た — <span class="hl">モデルが変わっても病気は同じ</span></li>
-<li>訓練文の細かい癖に最適化が進み、<strong>初見の文章への実力はむしろ落ちていく</strong></li>
-<li>対策も同じ発想
-<ul>
-<li><strong>早期終了</strong>（<span class="en">early stopping</span>）：val が底を打ったところで止めて、その時点の重みを使う</li>
-</ul></li>
+<li>地名の MLP と同じ<a href="./mlp-lm.html#peek-overfit" class="peek">過学習</a>が、GPT でも起きた</li>
+<li>訓練データの細かい特徴に合わせるほど、<strong>検証データでの損失は上がる</strong></li>
+<li><strong>早期終了</strong>（<span class="en">early stopping</span>）：val の損失が最小になったところの重みを使う</li>
 </ul>
 <div class="callout callout-note callout-titled callout-style-default">
 <div class="callout-body">
@@ -563,7 +546,10 @@ rkskmt
 <p><strong>ノート</strong></p>
 </div>
 <div class="callout-content">
-<p>本物の LLM はこの逆で「同じ文章を何周もしない」規模のデータを使う — データの量で過学習をねじ伏せている（この話は「ChatGPTまでの距離」の回で）。</p>
+<ul>
+<li>実際の LLM は、同じ文章を何周もしないほど大量のデータで訓練する</li>
+<li>データの量で過学習を防いでいる</li>
+</ul>
 </div>
 </div>
 </div>
@@ -573,42 +559,36 @@ rkskmt
 <h2>訓練済みの重みを読み込む</h2>
 <div class="slide-body">
 <ul>
-<li>訓練は途中の重みを保存できる — この保存ファイルが<strong>チェックポイント</strong>（<span class="en">checkpoint</span>）。val の底で保存した配布用を用意した</li>
-<li><a href="data/runs/neko/ckpt_best.pt">ckpt_best.pt</a>（3.4MB）をダウンロードして <code>data/runs/neko/</code> に置く</li>
+<li><strong>チェックポイント</strong>（<span class="en">checkpoint</span>）：訓練の途中で保存した重みのファイル</li>
+<li>val の損失が最小になったところ（2,500回）で保存したものを用意した</li>
+<li><a href="data/runs/neko/ckpt_best.npz">ckpt_best.npz</a>（3.3MB）をダウンロードして <code>data/runs/neko/</code> に置く</li>
 </ul>
 <div id="frz-ckpt-generate" class="cell" data-execution_count="9">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a aria-label="1"></a><span class="im">import</span> torch</span>
-<span id="cb9-2"><a aria-label="2"></a><span class="im">from</span> gpt <span class="im">import</span> GPT</span>
-<span id="cb9-3"><a aria-label="3"></a></span>
-<span id="cb9-4"><a aria-label="4"></a>blob <span class="op">=</span> torch.load(<span class="st">"data/runs/neko/ckpt_best.pt"</span>, weights_only<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb9-5"><a aria-label="5"></a>model <span class="op">=</span> GPT(vocab_size<span class="op">=</span><span class="bu">len</span>(blob[<span class="st">"vocab"</span>]), <span class="op">**</span>blob[<span class="st">"cfg"</span>])</span>
-<span id="cb9-6"><a aria-label="6"></a>model.load_state_dict(blob[<span class="st">"state_dict"</span>])    <span class="co"># 82万個の数を一括で流し込む</span></span>
-<span id="cb9-7"><a aria-label="7"></a>model.<span class="bu">eval</span>()</span>
-<span id="cb9-8"><a aria-label="8"></a></span>
-<span id="cb9-9"><a aria-label="9"></a>chars <span class="op">=</span> blob[<span class="st">"vocab"</span>]</span>
-<span id="cb9-10"><a aria-label="10"></a>stoi <span class="op">=</span> {c: i <span class="cf">for</span> i, c <span class="kw">in</span> <span class="bu">enumerate</span>(chars)}</span>
-<span id="cb9-11"><a aria-label="11"></a>torch.manual_seed(<span class="dv">1</span>)</span>
-<span id="cb9-12"><a aria-label="12"></a><span class="bu">print</span>(generate(model, <span class="st">"吾輩は"</span>, <span class="dv">100</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a aria-label="1"></a><span class="im">from</span> gpt <span class="im">import</span> load</span>
+<span id="cb9-2"><a aria-label="2"></a></span>
+<span id="cb9-3"><a aria-label="3"></a>model, chars, cfg <span class="op">=</span> load(<span class="st">"data/runs/neko/ckpt_best.npz"</span>)   <span class="co"># 82万個のパラメータを読み込む</span></span>
+<span id="cb9-4"><a aria-label="4"></a>stoi <span class="op">=</span> {c: i <span class="cf">for</span> i, c <span class="kw">in</span> <span class="bu">enumerate</span>(chars)}</span>
+<span id="cb9-5"><a aria-label="5"></a>np.random.seed(<span class="dv">1</span>)</span>
+<span id="cb9-6"><a aria-label="6"></a><span class="bu">print</span>(generate(model, <span class="st">"吾輩は"</span>, <span class="dv">100</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="64cefa74" class="cell" data-execution_count="10">
+<div id="1a81dd9a" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-stdout">
-<pre><code>吾輩は最後屁ぽために獣に不平を洩れたまって……」「うん、どうだなに蝙蝠傘に話し給え。あんまりあの」と心配して、食べてこの質問をは弁当人の不平を少しか忘れている。
-　芸者はやはりかず、落ちておこちへ降がって聞</code></pre>
+<pre><code>吾輩は医者ice ではないから、背から云えないもんだね」と主人が謡で一部共機に帰る。「飄然と云うのもうたい。吾輩は先から、僕はこの紐にこの発明瞭に逢うたものだろうと思って帰った事で彼等はいろいろいろも分えな</code></pre>
 </div>
 </div>
 <ul>
-<li>同じ <code>train_neko.py</code> を3,500回回しただけの重み。<strong>魔法の材料はゼロ</strong></li>
+<li>同じ <code>train_neko.py</code> で2,500回訓練した重み</li>
 </ul>
 </div>
 </section>
-<section id="育った視線を覗く" class="slide level2">
-<h2>育った視線を覗く</h2>
+<section id="訓練後の-attention-weight" class="slide level2">
+<h2>訓練後の attention weight</h2>
 <div class="slide-body">
 <ul>
-<li>「束ねて、考える」の回の宿題を回収する — あのとき<span class="hl">どのヘッドがどんな「係」（視線の分業）になるかは学習まかせ</span>と約束した</li>
-<li>訓練済みモデルに冒頭の一文を読ませ、層×ヘッドの<strong>視線の表</strong>（Q・K・V の回で作った「誰が誰を見るか」の表）を取り出して眺める</li>
+<li><a href="./multihead-ffn.html#peek-multihead" class="peek">Multi-Head Attention</a>では、<span class="hl">各ヘッドがどこを見るかは学習で決まる</span>としていた</li>
+<li>訓練済みモデルに冒頭の一文を入力し、各層・各ヘッドの <strong>attention weight</strong> を取り出して見る</li>
 </ul>
-<div id="adfe009d" class="cell" data-execution_count="11">
+<div id="feee0657" class="cell" data-execution_count="11">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -617,16 +597,33 @@ rkskmt
 </div>
 </div>
 </div>
+<div title="結果">
+<div class="callout callout-note callout-titled callout-style-default">
+<div class="callout-body">
+<div class="callout-title">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<p><strong>結果</strong></p>
+</div>
+<div class="callout-content">
 <ul>
-<li><strong>左（head 1）は副対角線1本</strong>：どの文字も<span class="hl">直前の1文字だけ</span>をほぼ独占的に見る係 — バイグラムの再発明</li>
-<li><strong>右（head 3）は遠くまで広く薄く</strong>見る係 — 同じ式・同じデータから、正反対の分業が勝手に育った</li>
+<li><strong>左（head 0）は対角線のすぐ下の1本</strong>：どの文字も<span class="hl">直前の1文字</span>をほぼ100%見る（バイグラムと同じ入力）</li>
+<li><strong>右（head 2）は遠くまで広く薄く</strong>見る</li>
 </ul>
 </div>
+</div>
+</div>
+</div>
+<div class="takeaway">
+<p>同じ式と同じデータから、ヘッドごとに違う役割が学習された</p>
+</div>
+</div>
 </section>
-<section id="名前はまだの視線" class="slide level2">
-<h2>「名前はまだ」の視線</h2>
+<section id="名前はまだの-attention-weight" class="slide level2">
+<h2>「名前はまだ」の attention weight</h2>
 <div class="slide-body">
-<div id="c1928dda" class="cell" data-execution_count="12">
+<div id="0d542379" class="cell" data-execution_count="12">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -635,82 +632,76 @@ rkskmt
 </div>
 </div>
 </div>
+<div title="結果">
+<div class="callout callout-note callout-titled callout-style-default">
+<div class="callout-body">
+<div class="callout-title">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<p><strong>結果</strong></p>
+</div>
+<div class="callout-content">
 <ul>
-<li>「…名前はまだ→（？）」を予測する瞬間（「だ」の行）、この係の視線は<span class="hl">「は」と「名」に集まる</span></li>
-<li>注目という発想の回の手計算（「まだ」から「名前」へ視線が飛ぶ）が、<strong>実物の中で本当に起きている</strong></li>
+<li>「…名前はまだ→（？）」を予測する位置（「だ」の行）で、このヘッドの重みの8割は<span class="hl">「名前は」の「は」</span>に集まる</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<ul>
+<li><a href="./attention-intuition.html#peek-attn-calc" class="peek">手計算</a>では、「まだ」が「名前」を重く見るように数値を作った</li>
+<li>訓練済みモデルでも、離れた主語（「名前は」）を重く見るヘッドが<strong>学習された</strong></li>
 </ul>
 </div>
 </section>
-<section id="文字前のカッコを見る係" class="slide level2">
-<h2>14文字前のカッコを見る係</h2>
+<section id="文字前のカッコを見るヘッド" class="slide level2">
+<h2>14文字前のカッコを見るヘッド</h2>
 <div class="slide-body">
-<div id="f74abef6" class="cell" data-execution_count="13">
+<div id="09ba3e07" class="cell" data-execution_count="13">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
-<p><a href="gpt-training_files/figure-revealjs/cell-14-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-4"><img data-src="gpt-training_files/figure-revealjs/cell-14-output-1.png" width="520" height="539"></a></p>
+<p><a href="gpt-training_files/figure-revealjs/cell-14-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-4"><img data-src="gpt-training_files/figure-revealjs/cell-14-output-1.png" width="520" height="538"></a></p>
 </figure>
 </div>
 </div>
 </div>
+<div title="結果">
+<div class="callout callout-note callout-titled callout-style-default">
+<div class="callout-body">
+<div class="callout-title">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<p><strong>結果</strong></p>
+</div>
+<div class="callout-content">
 <ul>
-<li>「「」と「と」の列に<strong>縦の縞</strong> — カッコ・引用の構造を追いかける係</li>
-<li>「」」の位置からは、<span class="hl">14文字前の「「」</span>まで視線が届く。「、」からは12文字前の「と」を強く見る</li>
-<li><span class="hl">窓では届かない距離を、位置ではなく内容で見ている</span> — 固定の窓を捨てて手に入れたものが、ここに写っている</li>
+<li>「「」と「と」の列に<strong>縦の縞</strong>がある（カッコと引用を見るヘッド）</li>
+<li>「」」の位置から、<span class="hl">14文字前の「「」</span>を重く見る</li>
+<li>「、」から、12文字前の「と」を重く見る</li>
 </ul>
 </div>
+</div>
+</div>
+</div>
+<div class="takeaway">
+<p>窓では届かない距離の文字を、位置ではなく内容で見ている</p>
+</div>
+</div>
 </section>
-<section id="視線と対話する-bertviz" class="slide level2">
-<h2>視線と対話する — BertViz</h2>
+<section id="bertviz-で-attention-weight-を見る" class="slide level2">
+<h2>BertViz で attention weight を見る</h2>
 <div class="slide-body">
 <ul>
-<li>静止画は1枚ずつしか見られない。<strong>BertViz</strong> というライブラリなら、トークンをなぞって全ヘッドの視線を対話的に眺められる（下の埋め込みで今すぐ試せる）</li>
+<li><strong>BertViz</strong>：全ヘッドの attention weight を、トークンにカーソルを当てて対話的に見られるライブラリ（下の埋め込みで試せる）</li>
 </ul>
 <iframe src="data/runs/neko/attn_view.html" width="100%" height="430" style="border: 1px solid #ccc; border-radius: 6px; background: white;">
 </iframe>
-<div id="a91ef689" class="cell" data-execution_count="14">
-<details class="code-fold">
-<summary>自分の手元で動かすコード（pip install bertviz が必要）</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a aria-label="1"></a><span class="im">import</span> torch</span>
-<span id="cb11-2"><a aria-label="2"></a><span class="im">from</span> bertviz <span class="im">import</span> head_view</span>
-<span id="cb11-3"><a aria-label="3"></a><span class="im">from</span> gpt <span class="im">import</span> GPT</span>
-<span id="cb11-4"><a aria-label="4"></a></span>
-<span id="cb11-5"><a aria-label="5"></a>torch.set_num_threads(<span class="dv">1</span>)</span>
-<span id="cb11-6"><a aria-label="6"></a>blob <span class="op">=</span> torch.load(<span class="st">"data/runs/neko/ckpt_best.pt"</span>, weights_only<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb11-7"><a aria-label="7"></a>model <span class="op">=</span> GPT(vocab_size<span class="op">=</span><span class="bu">len</span>(blob[<span class="st">"vocab"</span>]), <span class="op">**</span>blob[<span class="st">"cfg"</span>])</span>
-<span id="cb11-8"><a aria-label="8"></a>model.load_state_dict(blob[<span class="st">"state_dict"</span>])</span>
-<span id="cb11-9"><a aria-label="9"></a>model.<span class="bu">eval</span>()</span>
-<span id="cb11-10"><a aria-label="10"></a>chars <span class="op">=</span> blob[<span class="st">"vocab"</span>]</span>
-<span id="cb11-11"><a aria-label="11"></a>stoi <span class="op">=</span> {c: i <span class="cf">for</span> i, c <span class="kw">in</span> <span class="bu">enumerate</span>(chars)}</span>
-<span id="cb11-12"><a aria-label="12"></a></span>
-<span id="cb11-13"><a aria-label="13"></a>text <span class="op">=</span> <span class="st">"吾輩は猫である。名前はまだ無い。"</span>        <span class="co"># 語彙にある文字なら何でも</span></span>
-<span id="cb11-14"><a aria-label="14"></a>idx <span class="op">=</span> torch.tensor([[stoi[c] <span class="cf">for</span> c <span class="kw">in</span> text]])</span>
-<span id="cb11-15"><a aria-label="15"></a></span>
-<span id="cb11-16"><a aria-label="16"></a>maps <span class="op">=</span> []                                        <span class="co"># 各ブロックを歩き直して視線を回収</span></span>
-<span id="cb11-17"><a aria-label="17"></a><span class="cf">with</span> torch.no_grad():</span>
-<span id="cb11-18"><a aria-label="18"></a>    x <span class="op">=</span> model.tok_emb(idx) <span class="op">+</span> model.pos_emb(torch.arange(idx.shape[<span class="dv">1</span>]))</span>
-<span id="cb11-19"><a aria-label="19"></a>    <span class="cf">for</span> block <span class="kw">in</span> model.blocks:</span>
-<span id="cb11-20"><a aria-label="20"></a>        h_in <span class="op">=</span> block.ln1(x)</span>
-<span id="cb11-21"><a aria-label="21"></a>        layer <span class="op">=</span> []</span>
-<span id="cb11-22"><a aria-label="22"></a>        <span class="cf">for</span> head <span class="kw">in</span> block.sa.heads:</span>
-<span id="cb11-23"><a aria-label="23"></a>            q, k <span class="op">=</span> head.query(h_in), head.key(h_in)</span>
-<span id="cb11-24"><a aria-label="24"></a>            w <span class="op">=</span> q <span class="op">@</span> k.transpose(<span class="op">-</span><span class="dv">2</span>, <span class="op">-</span><span class="dv">1</span>) <span class="op">/</span> (k.shape[<span class="op">-</span><span class="dv">1</span>] <span class="op">**</span> <span class="fl">0.5</span>)</span>
-<span id="cb11-25"><a aria-label="25"></a>            w <span class="op">=</span> w.masked_fill(head.tril[:idx.shape[<span class="dv">1</span>], :idx.shape[<span class="dv">1</span>]] <span class="op">==</span> <span class="dv">0</span>,</span>
-<span id="cb11-26"><a aria-label="26"></a>                              <span class="bu">float</span>(<span class="st">"-inf"</span>))</span>
-<span id="cb11-27"><a aria-label="27"></a>            layer.append(torch.softmax(w, dim<span class="op">=-</span><span class="dv">1</span>))</span>
-<span id="cb11-28"><a aria-label="28"></a>        maps.append(torch.stack(layer, dim<span class="op">=</span><span class="dv">1</span>))   <span class="co"># (1, ヘッド数, T, T)</span></span>
-<span id="cb11-29"><a aria-label="29"></a>        x <span class="op">=</span> x <span class="op">+</span> block.sa(h_in)</span>
-<span id="cb11-30"><a aria-label="30"></a>        x <span class="op">=</span> x <span class="op">+</span> block.ff(block.ln2(x))</span>
-<span id="cb11-31"><a aria-label="31"></a></span>
-<span id="cb11-32"><a aria-label="32"></a>html <span class="op">=</span> head_view(maps, <span class="bu">list</span>(text), html_action<span class="op">=</span><span class="st">"return"</span>)</span>
-<span id="cb11-33"><a aria-label="33"></a><span class="bu">open</span>(<span class="st">"attn_view.html"</span>, <span class="st">"w"</span>, encoding<span class="op">=</span><span class="st">"utf-8"</span>).write(</span>
-<span id="cb11-34"><a aria-label="34"></a>    <span class="st">"&lt;html&gt;&lt;head&gt;&lt;meta charset='utf-8'&gt;&lt;/head&gt;&lt;body&gt;"</span> <span class="op">+</span> html.data <span class="op">+</span> <span class="st">"&lt;/body&gt;&lt;/html&gt;"</span>)</span>
-<span id="cb11-35"><a aria-label="35"></a><span class="bu">print</span>(<span class="st">"attn_view.html をブラウザで開く"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-</div>
 <ul>
-<li>好きな文（語彙にある文字だけ）に差し替えて、<span class="hl">お気に入りのヘッドを1つ見つけて「係の名前」を付ける</span> — 隣の人と見つけた係を交換</li>
-<li>線の濃さ＝視線の重み。左の列でレイヤを切り替えられる</li>
+<li><span class="hl">ヘッドを1つ選んで、どこを見ているかを一言で書く</span>（隣の人と見せ合う）</li>
+<li>線の濃さが attention weight（左の列で層を切り替えられる）</li>
 </ul>
 <div class="callout callout-note callout-titled callout-style-default">
 <div class="callout-body">
@@ -721,29 +712,29 @@ rkskmt
 <p><strong>ノート</strong></p>
 </div>
 <div class="callout-content">
-<p>表示には d3.js などを CDN から読むためネット接続が要る。<code>pip install bertviz</code> は初回のみ。</p>
+<p>表示には d3.js などを CDN から読むためネット接続が要る（この図は <code>tools/refimpl/inspect_attention.py</code> で作った）</p>
 </div>
 </div>
 </div>
 </div>
 </section>
-<section id="全部品を一望する-自作gptエクスプローラ" class="slide level2 badge-practice scrollable">
-<h2>全部品を一望する — 自作GPTエクスプローラ</h2>
+<section id="各層の出力と予測gpt-エクスプローラ" class="slide level2 badge-practice scrollable">
+<h2>各層の出力と予測（GPT エクスプローラ）</h2>
 <div class="slide-body">
-<p>視線だけでなく、<strong>全部品の中身</strong>を歩ける。埋め込みから次の1文字の予想まで、ぜんぶ訓練済みの実物の数値。</p>
+<p>attention weight だけでなく、<strong>すべての層の出力</strong>を見られる（埋め込みから次の1文字の予測まで、すべて訓練済みモデルの値）。</p>
 <iframe src="explorer/index.html#view=predict&amp;token=0" width="100%" height="560" loading="lazy" style="border: 1px solid #ccc; border-radius: 6px; background: white;">
 </iframe>
-<ol start="0" type="1">
-<li>いま開いているのは「吾」だけ読んだ位置の予想 — 1位の文字と確率を読む（ことばの地図の回の「吾→輩」がここでも生きているか？）</li>
-<li>文字を順にクリックして、予想が文脈で変わっていく様子を歩く</li>
-<li>途中の部品（LayerNorm・FFN・残差）も開いて、ヒートマップの模様の移り変わりを眺める</li>
-<li>隣の人に、好きな部品を1つ選んで「この箱は◯◯をしている」と30秒で説明</li>
+<ol start="0">
+<li>最初に開いているのは「吾」の位置の予測。1位の文字と確率を書き、<a href="./embeddings.html#peek-emb-findings" class="peek">本文では「吾」の次の90%が「輩」</a>だったことと比べる</li>
+<li>文字を順にクリックし、予測が文脈でどう変わるかを見る</li>
+<li>途中の層（LayerNorm・FFN・残差接続）も開き、ヒートマップを見る</li>
+<li>箱を1つ選び、その層が何をしているかを隣の人に説明する</li>
 </ol>
 <p><a href="explorer/index.html#view=predict&amp;token=0" target="_blank">エクスプローラを別タブで開く</a></p>
 </div>
 </section>
-<section id="tweak-火加減を変える" class="slide level2 badge-practice">
-<h2><strong>Tweak</strong> 火加減を変える</h2>
+<section id="tweak-訓練の設定を変える" class="slide level2 badge-practice">
+<h2><strong>Tweak</strong> 訓練の設定を変える</h2>
 <div class="slide-body">
 <ul>
 <li><a href="#/peek-gpt-train" class="peek">300回訓練のコード</a> を書き換えて、生成まで続けて実行</li>
@@ -763,31 +754,31 @@ rkskmt
 <tbody>
 <tr class="odd">
 <td><code>range(1, 301)</code> → <code>range(1, 1001)</code></td>
-<td>3倍待つと生成文はどれだけ変わる？（時間も測ってみる）</td>
+<td>生成文はどれだけ変わる？（時間も測る）</td>
 </tr>
 <tr class="even">
 <td><code>batch_size=32</code> → <code>8</code></td>
-<td>1回が速くなる代わりに、Loss の下がり方はどうなる？</td>
+<td>1回の更新は速くなる。損失の下がり方はどうなる？</td>
 </tr>
 <tr class="odd">
 <td><code>generate(model, "猫は", 80)</code></td>
-<td>書き出しを変える。語彙にある文字なら何でも使える</td>
+<td>書き出しを変える（語彙にある文字なら何でもよい）</td>
 </tr>
 </tbody>
 </table>
 </div>
-<div title="ここで観察">
+<div title="結果">
 <div class="callout callout-tip callout-titled callout-style-default">
 <div class="callout-body">
 <div class="callout-title">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
-<p><strong>ここで観察</strong></p>
+<p><strong>結果</strong></p>
 </div>
 <div class="callout-content">
 <ul>
-<li>訓練を伸ばすほど良くなるのは（このサイズとデータでは）<strong>val の底まで</strong>。「長く回す＝偉い」ではないことをグラフが示している</li>
+<li>訓練を長くして良くなるのは、（このモデルとデータでは）<strong>val の損失が最小になるまで</strong></li>
 </ul>
 </div>
 </div>
@@ -799,29 +790,14 @@ rkskmt
 <h2>まとめ</h2>
 <div class="slide-body">
 <ul>
-<li>訓練データ＝「64文字の窓」と「1文字ずらしの正解」。マスクのおかげで1枚が64問になる</li>
-<li>学習ループは3拍子のまま。損失は 8.2（無知）から下がり、val はやがて底を打つ</li>
-<li>生成の定点観測：文字 → かな → 単語 → 文 の順に覚えていく</li>
-<li><strong>過学習は GPT でも起きる</strong>。val を見張り、底の重みを使う（早期終了）</li>
-<li>育った視線は<strong>係に分かれていた</strong>：直前の1文字係・広く見る係・カッコ係 — マルチヘッドの分業は本物だった</li>
+<li>訓練データ：64文字の入力と、1文字ずらした正解（因果マスクで64個の予測を同時に学習する）</li>
+<li>学習ループは同じで、損失は 8.2 から下がり、val はやがて上がり始める</li>
+<li>訓練の途中の生成文：ばらばらの文字 → かな → 単語 → 文</li>
+<li><strong>過学習は GPT でも起きる</strong>（val の損失が最小のときの重みを使う：早期終了）</li>
+<li>訓練後の attention weight は、<strong>ヘッドごとに役割が分かれていた</strong>（直前の1文字、広い範囲、カッコ）</li>
 </ul>
 <div class="small">
-<p><strong>現在の設計図</strong>　訓練窓 → GPT → 損失 → <span class="hl">backprop・更新・checkpoint</span></p>
-</div>
-<div title="次回予告">
-<div class="callout callout-note callout-titled callout-style-default">
-<div class="callout-body">
-<div class="callout-title">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<p><strong>次回予告</strong></p>
-</div>
-<div class="callout-content">
-<p>訓練済みモデルを手に入れた。次回は<strong>生成のツマミ</strong>（temperature・top-k）を握って、 「無難な文」と「壊れた文」のあいだを自由に行き来する。</p>
-</div>
-</div>
-</div>
+<p><strong>ここまでのモデル</strong>　64文字の入力 → GPT → 損失 → <span class="hl">backprop・更新・チェックポイント</span></p>
 </div>
 </div>
 </section>
@@ -829,48 +805,51 @@ rkskmt
 <h2>練習問題</h2>
 <div class="slide-body">
 <p>以下の問題を<strong>Pythonコード</strong>で解け。</p>
-<h3 id="問題1何周読んだか">問題1：何周読んだか</h3>
-<p>バッチ32本×64文字で10,000回更新したとき、モデルが処理した総文字数を計算し、『吾輩は猫である』（321,139字）の<strong>何周ぶん</strong>にあたるか求めよ。500回・3,500回ならそれぞれ何周か。</p>
+<h3 id="問題1コーパスを何周したか">問題1：コーパスを何周したか</h3>
+<p>バッチ32本×64文字で4,500回更新したとき、モデルが処理した総文字数を計算し、『吾輩は猫である』（321,139字）の<strong>何周ぶん</strong>にあたるか求めよ。500回・2,500回ならそれぞれ何周か。</p>
 <h3 id="問題2チェックポイントの中身">問題2：チェックポイントの中身</h3>
-<p><code>ckpt_best.pt</code> を読み込み、以下を表示せよ。</p>
-<ol type="1">
-<li>保存されている語彙のサイズ（<code>len(blob["vocab"])</code>）</li>
-<li>モデル設定（<code>blob["cfg"]</code>）</li>
-<li><code>state_dict</code> の中で<strong>一番大きい</strong>パラメータの名前と形（<code>blob["state_dict"].items()</code> を <code>numel()</code> で比べる）</li>
+<p><code>ckpt_best.npz</code> を読み込み、以下を表示せよ。</p>
+<ol>
+<li>語彙のサイズとモデルの設定（<code>load</code> が返す <code>chars</code> と <code>cfg</code>）</li>
+<li><code>model.params()</code> の中で<strong>一番大きい</strong>パラメータの形（<code>p.size</code> で比べる）</li>
 </ol>
 </div>
 </section>
 <section id="解答例" class="slide level2">
 <h2>解答例</h2>
 <div class="slide-body">
-<div id="c77246d0" class="cell" data-execution_count="15">
+<div id="dfadb90e" class="cell" data-execution_count="14">
 <details class="code-fold">
 <summary>解答例を見る</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a aria-label="1"></a><span class="im">import</span> torch</span>
-<span id="cb12-2"><a aria-label="2"></a></span>
-<span id="cb12-3"><a aria-label="3"></a><span class="co"># 問題1</span></span>
-<span id="cb12-4"><a aria-label="4"></a>corpus <span class="op">=</span> <span class="dv">321139</span></span>
-<span id="cb12-5"><a aria-label="5"></a><span class="cf">for</span> iters <span class="kw">in</span> [<span class="dv">500</span>, <span class="dv">3500</span>, <span class="dv">10000</span>]:</span>
-<span id="cb12-6"><a aria-label="6"></a>    total <span class="op">=</span> iters <span class="op">*</span> <span class="dv">32</span> <span class="op">*</span> <span class="dv">64</span></span>
-<span id="cb12-7"><a aria-label="7"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>iters<span class="sc">:6d}</span><span class="ss">回 → </span><span class="sc">{</span>total <span class="op">/</span> corpus<span class="sc">:6.1f}</span><span class="ss"> 周"</span>)</span>
-<span id="cb12-8"><a aria-label="8"></a></span>
-<span id="cb12-9"><a aria-label="9"></a><span class="co"># 問題2</span></span>
-<span id="cb12-10"><a aria-label="10"></a>blob <span class="op">=</span> torch.load(<span class="st">"data/runs/neko/ckpt_best.pt"</span>, weights_only<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb12-11"><a aria-label="11"></a><span class="bu">print</span>(<span class="st">"語彙:"</span>, <span class="bu">len</span>(blob[<span class="st">"vocab"</span>]), <span class="st">"| 設定:"</span>, blob[<span class="st">"cfg"</span>])</span>
-<span id="cb12-12"><a aria-label="12"></a>name, p <span class="op">=</span> <span class="bu">max</span>(blob[<span class="st">"state_dict"</span>].items(), key<span class="op">=</span><span class="kw">lambda</span> kv: kv[<span class="dv">1</span>].numel())</span>
-<span id="cb12-13"><a aria-label="13"></a><span class="bu">print</span>(<span class="st">"最大のパラメータ:"</span>, name, <span class="bu">tuple</span>(p.shape))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a aria-label="1"></a><span class="co"># 問題1</span></span>
+<span id="cb11-2"><a aria-label="2"></a>corpus <span class="op">=</span> <span class="dv">321139</span></span>
+<span id="cb11-3"><a aria-label="3"></a><span class="cf">for</span> iters <span class="kw">in</span> [<span class="dv">500</span>, <span class="dv">2500</span>, <span class="dv">4500</span>]:</span>
+<span id="cb11-4"><a aria-label="4"></a>    total <span class="op">=</span> iters <span class="op">*</span> <span class="dv">32</span> <span class="op">*</span> <span class="dv">64</span></span>
+<span id="cb11-5"><a aria-label="5"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>iters<span class="sc">:6d}</span><span class="ss">回 → </span><span class="sc">{</span>total <span class="op">/</span> corpus<span class="sc">:6.1f}</span><span class="ss"> 周"</span>)</span>
+<span id="cb11-6"><a aria-label="6"></a></span>
+<span id="cb11-7"><a aria-label="7"></a><span class="co"># 問題2</span></span>
+<span id="cb11-8"><a aria-label="8"></a>model, chars, cfg <span class="op">=</span> load(<span class="st">"data/runs/neko/ckpt_best.npz"</span>)</span>
+<span id="cb11-9"><a aria-label="9"></a><span class="bu">print</span>(<span class="st">"語彙:"</span>, <span class="bu">len</span>(chars), <span class="st">"| 設定:"</span>, cfg)</span>
+<span id="cb11-10"><a aria-label="10"></a>p, _ <span class="op">=</span> <span class="bu">max</span>(model.params(), key<span class="op">=</span><span class="kw">lambda</span> pg: pg[<span class="dv">0</span>].size)</span>
+<span id="cb11-11"><a aria-label="11"></a><span class="bu">print</span>(<span class="st">"最大のパラメータ:"</span>, p.shape, <span class="st">"| 文字の埋め込みの表:"</span>, model.tok_emb.W.shape)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>   500回 →    3.2 周
-  3500回 →   22.3 周
- 10000回 →   63.8 周
+  2500回 →   15.9 周
+  4500回 →   28.7 周
 語彙: 3045 | 設定: {'n_embd': 96, 'n_head': 4, 'n_layer': 2, 'block_size': 64}
-最大のパラメータ: tok_emb.weight (3045, 96)</code></pre>
+最大のパラメータ: (3045, 96) | 文字の埋め込みの表: (3045, 96)</code></pre>
 </div>
 </div>
 <ul>
-<li>問題1：3,500回の時点でもう同じ本を何周も読んでいる。データより回数が多い訓練は、いつか暗記に向かう</li>
-<li>問題2：最大は文字の埋め込み表 —実は出口の語彙スコアの行列も同じ大きさで同率1位。大語彙のコストがここでも主役</li>
+<li>問題1：2,500回の時点で、同じ文章を約16周している
+<ul>
+<li>同じデータを何周もすると過学習が起きやすい</li>
+</ul></li>
+<li>問題2：最大は文字の埋め込みの表（語彙スコアの行列も同じ大きさ）
+<ul>
+<li>語彙が大きいので、語彙に関わる行列が最も大きい</li>
+</ul></li>
 </ul>
 
 

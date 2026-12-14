@@ -1,9 +1,6 @@
 {
-  "requested_device": "auto",
-  "device": "cuda",
-  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER",
-  "torch": "2.11.0+cu128",
-  "torch_cuda": "12.8",
+  "implementation": "gpt.py (NumPy)",
+  "blas_threads": 1,
   "iters": 2000,
   "widths": [
     12,

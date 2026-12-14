@@ -1,23 +1,26 @@
-# Canonical training run on data/neko.txt. Produces the artifacts the decks
-# read (data/runs/neko/): loss log, snapshot samples during training, final
-# checkpoint, and longer generations for the 文豪テスト.
+# Canonical training run on data/neko.txt with the NumPy GPT (gpt.py).
+# Produces the artifacts the decks read (data/runs/neko/): loss log, snapshot
+# samples during training, the final checkpoint (ckpt_<tag>.npz), and the
+# checkpoint at the lowest val loss among the evaluations (ckpt_best.npz).
 #
-# torch.set_num_threads(1): on this hardware (WSL2 + conda-forge torch/OpenMP)
-# more threads are strictly slower (1t 289ms/iter, 4t 688ms, 28t 3.5s — measured
-# 2026-07-08). Single thread is also the most predictable across student machines,
-# so 1 thread is what the course scripts use and what every quoted timing means.
+# BLAS is limited to one thread: for a model this small more threads are not
+# faster and their timing varies (course-arc.md, measured log), and one thread
+# behaves the same on every student machine.
 #
-# Usage: python train_neko.py [--iters N] [--tag NAME]
+# --rise R stops the run once the val loss has risen R above its minimum (so the
+# loss curve shows overfitting without a fixed, guessed length); --iters caps it.
+#
+# Usage: python train_neko.py [--iters N] [--rise R] [--tag NAME]
 
 import argparse
 import json
 import time
 from pathlib import Path
 
-import torch
-import torch.nn.functional as F
+import numpy as np
+from threadpoolctl import threadpool_limits
 
-from gpt import GPT
+import gpt
 
 ROOT = Path(__file__).resolve().parents[2]
 RUN = ROOT / "data" / "runs" / "neko"
@@ -30,87 +33,87 @@ EVAL_EVERY = 500
 SNAPSHOT_AT = [0, 50, 200, 500, 1000, 2000, 5000, 10000]
 
 
-def get_batch(data, block_size, batch_size, generator, device=None):
-    ix = torch.randint(len(data) - block_size - 1, (batch_size,), generator=generator)
-    x = torch.stack([data[i:i + block_size] for i in ix])
-    y = torch.stack([data[i + 1:i + block_size + 1] for i in ix])
-    if device is not None:
-        x = x.to(device)
-        y = y.to(device)
+def load_corpus():
+    text = (ROOT / "data" / "neko.txt").read_text(encoding="utf-8")
+    chars = sorted(set(text))
+    stoi = {c: i for i, c in enumerate(chars)}
+    data = np.array([stoi[c] for c in text])
+    n = int(len(data) * 0.9)
+    return chars, data[:n], data[n:]
+
+
+def get_batch(data, block_size, batch_size, rng):
+    ix = rng.integers(0, len(data) - block_size - 1, batch_size)
+    x = np.stack([data[i:i + block_size] for i in ix])
+    y = np.stack([data[i + 1:i + block_size + 1] for i in ix])
     return x, y
 
 
-@torch.no_grad()
-def eval_loss(model, data, block_size, generator, n_batches=10):
-    model.eval()
-    device = next(model.parameters()).device
-    losses = []
-    for _ in range(n_batches):
-        x, y = get_batch(data, block_size, 32, generator, device=device)
-        logits = model(x)
-        losses.append(F.cross_entropy(logits.view(-1, logits.shape[-1]), y.view(-1)).item())
-    model.train()
-    return sum(losses) / len(losses)
+def eval_loss(model, data, block_size, seed=2, n_batches=10):
+    rng = np.random.default_rng(seed)
+    losses = [gpt.cross_entropy(model.forward(x), y)[0]
+              for x, y in (get_batch(data, block_size, 32, rng) for _ in range(n_batches))]
+    return float(np.mean(losses))
 
 
-def sample(model, itos, n_chars=150, seed=0, temperature=1.0, top_k=None, prompt="\n"):
-    torch.manual_seed(seed)  # multinomial uses global rng
-    stoi = {c: i for i, c in enumerate(itos)}
-    device = next(model.parameters()).device
-    idx = torch.tensor([[stoi[c] for c in prompt]], device=device)
+def sample(model, chars, n_chars=150, seed=0, temperature=1.0, top_k=None, prompt="\n"):
+    np.random.seed(seed)
+    stoi = {c: i for i, c in enumerate(chars)}
+    idx = np.array([[stoi[c] for c in prompt]])
     out = model.generate(idx, n_chars, temperature=temperature, top_k=top_k)
-    return "".join(itos[i] for i in out[0].tolist())[len(prompt):]
+    return "".join(chars[i] for i in out[0])[len(prompt):]
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--iters", type=int, default=5000)
     ap.add_argument("--tag", default="run")
+    ap.add_argument("--rise", type=float, default=None)
     args = ap.parse_args()
 
-    torch.set_num_threads(1)
-    torch.manual_seed(42)
+    chars, train_data, val_data = load_corpus()
+    print(f"vocab {len(chars)}, train {len(train_data)}, val {len(val_data)}")
 
-    text = (ROOT / "data" / "neko.txt").read_text(encoding="utf-8")
-    chars = sorted(set(text))
-    stoi = {c: i for i, c in enumerate(chars)}
-    data = torch.tensor([stoi[c] for c in text], dtype=torch.long)
-    n = int(len(data) * 0.9)
-    train_data, val_data = data[:n], data[n:]
-    print(f"corpus {len(data)} chars, vocab {len(chars)}, train {n}, val {len(data) - n}")
-
-    model = GPT(vocab_size=len(chars), **CFG)
-    n_params = sum(p.numel() for p in model.parameters())
+    np.random.seed(42)
+    model = gpt.GPT(vocab_size=len(chars), **CFG)
+    n_params = sum(p.size for p, _ in model.params())
     print(f"params: {n_params:,}")
-    opt = torch.optim.AdamW(model.parameters(), lr=LR)
+    opt = gpt.AdamW(model.params(), lr=LR)
 
     RUN.mkdir(parents=True, exist_ok=True)
-    log_rows = []
-    snaps = []
-    gen = torch.Generator().manual_seed(1)
-    eval_gen_seed = 2
+    log_rows, snaps = [], []
+    batch_rng = np.random.default_rng(1)
 
     t0 = time.time()
+    best_val = float("inf")
     for it in range(args.iters + 1):
         if it in SNAPSHOT_AT:
             snaps.append((it, sample(model, chars, n_chars=120, seed=7)))
         if it % EVAL_EVERY == 0:
-            tr = eval_loss(model, train_data, CFG["block_size"], torch.Generator().manual_seed(eval_gen_seed))
-            va = eval_loss(model, val_data, CFG["block_size"], torch.Generator().manual_seed(eval_gen_seed))
+            tr = eval_loss(model, train_data, CFG["block_size"])
+            va = eval_loss(model, val_data, CFG["block_size"])
             el = time.time() - t0
             log_rows.append((it, round(tr, 4), round(va, 4), round(el, 1)))
             print(f"iter {it:6d} | train {tr:.4f} | val {va:.4f} | {el:7.1f}s", flush=True)
+            if va < best_val:                     # early stopping: keep the lowest-val weights
+                best_val = va
+                gpt.save(RUN / "ckpt_best.npz", model, chars, CFG)
+                (RUN / "meta_best.json").write_text(json.dumps(
+                    {"iters": it, "val_loss": round(va, 4), "from_run": args.tag,
+                     "batch": BATCH, "lr": LR, **CFG}, indent=1))
+            if args.rise is not None and va - best_val >= args.rise:
+                print(f"val is {va - best_val:.4f} above its minimum: stop", flush=True)
+                break
         if it == args.iters:
             break
-        x, y = get_batch(train_data, CFG["block_size"], BATCH, gen)
-        opt.zero_grad()
-        logits = model(x)
-        loss = F.cross_entropy(logits.view(-1, logits.shape[-1]), y.view(-1))
-        loss.backward()
+        x, y = get_batch(train_data, CFG["block_size"], BATCH, batch_rng)
+        loss, dlogits = gpt.cross_entropy(model.forward(x), y)
+        model.backward(dlogits)
         opt.step()
 
     total = time.time() - t0
-    print(f"total: {total:.1f}s for {args.iters} iters ({total / args.iters * 1000:.0f} ms/iter)")
+    args.iters = it
+    print(f"total: {total:.1f}s for {args.iters} iters ({total / max(args.iters, 1) * 1000:.0f} ms/iter)")
 
     tag = args.tag
     with open(RUN / f"loss_{tag}.csv", "w", encoding="utf-8") as f:
@@ -120,13 +123,13 @@ def main():
     with open(RUN / f"snapshots_{tag}.txt", "w", encoding="utf-8") as f:
         for it, s in snaps:
             f.write(f"===== iter {it} =====\n{s}\n\n")
-    torch.save({"cfg": CFG, "vocab": "".join(chars),
-                "state_dict": model.state_dict()}, RUN / f"ckpt_{tag}.pt")
+    gpt.save(RUN / f"ckpt_{tag}.npz", model, chars, CFG)
     (RUN / f"meta_{tag}.json").write_text(json.dumps(
         {"iters": args.iters, "params": n_params, "total_sec": round(total, 1),
-         "threads": 1, "batch": BATCH, "lr": LR, **CFG}, indent=1))
+         "blas_threads": 1, "batch": BATCH, "lr": LR, **CFG}, indent=1))
     print(f"artifacts -> {RUN}")
 
 
 if __name__ == "__main__":
-    main()
+    with threadpool_limits(limits=1):
+        main()

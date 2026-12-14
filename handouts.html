@@ -130,6 +130,8 @@
   </style>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="custom.css">
+  <!-- Not deferred: it must set its MathJax hook before MathJax loads. -->
+  <script src="double-struck.js"></script>
   <script>
   // MathJax v2's HTML-CSS renderer (Quarto hardcodes config=TeX-AMS_HTML-full)
   // measures glyph widths in the live DOM, so when its TeX webfonts arrive
@@ -189,7 +191,7 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="363cf56eeea9c903f91b6a0274c50eab9effd348">
+  <meta name="qmd-web-source" content="69d06575b586d55b9c438ec3cb861788ff160d84">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -209,35 +211,35 @@
 </div>
 <div class="grid cat1 dl">
 <ul>
-<li><a href="pdf/lm-introduction.pdf" target="_blank">ことばを当てる機械</a></li>
+<li><a href="pdf/lm-introduction.pdf" target="_blank">言語モデル</a></li>
 </ul>
 </div>
-<div id="架空の地名メーカーを育てる" class="sec cat2">
-架空の地名メーカーを育てる
+<div id="言語モデルの基礎" class="sec cat2">
+言語モデルの基礎
 </div>
 <div class="grid cat2 dl">
 <ul>
-<li><a href="pdf/tokenization.pdf" target="_blank">文字を数にする</a></li>
-<li><a href="pdf/bigram-counting.pdf" target="_blank">数えるだけの言語モデル</a></li>
-<li><a href="pdf/bigram-neural.pdf" target="_blank">学習で当てる</a></li>
-<li><a href="pdf/embeddings.pdf" target="_blank">ことばの地図</a></li>
-<li><a href="pdf/mlp-lm.pdf" target="_blank">窓を広げる</a></li>
+<li><a href="pdf/tokenization.pdf" target="_blank">トークン化</a></li>
+<li><a href="pdf/bigram-counting.pdf" target="_blank">バイグラム</a></li>
+<li><a href="pdf/bigram-neural.pdf" target="_blank">ニューラル・バイグラム</a></li>
+<li><a href="pdf/embeddings.pdf" target="_blank">埋め込み</a></li>
+<li><a href="pdf/mlp-lm.pdf" target="_blank">MLP 言語モデル</a></li>
 </ul>
 </div>
-<div id="attention-を開けて-gpt-を組む" class="sec cat3">
-Attention を開けて GPT を組む
+<div id="attention-と-gpt" class="sec cat3">
+Attention と GPT
 </div>
 <div class="grid cat3 dl">
 <ul>
-<li><a href="pdf/attention-intuition.pdf" target="_blank">注目という発想</a></li>
-<li><a href="pdf/attention-qkv.pdf" target="_blank">Q・K・V を開ける</a></li>
-<li><a href="pdf/position-mask.pdf" target="_blank">順序とカンニング</a></li>
-<li><a href="pdf/multihead-ffn.pdf" target="_blank">束ねて、考える</a></li>
-<li><a href="pdf/transformer-block.pdf" target="_blank">深く積む</a></li>
-<li><a href="pdf/gpt-training.pdf" target="_blank">小さなGPTを訓練する</a></li>
-<li><a href="pdf/sampling.pdf" target="_blank">生成を操る</a></li>
-<li><a href="pdf/to-chatgpt.pdf" target="_blank">ChatGPT までの距離</a></li>
-<li><a href="pdf/bungo-project.pdf" target="_blank">最終プロジェクト：推し文豪ボット</a></li>
+<li><a href="pdf/attention-intuition.pdf" target="_blank">Attention</a></li>
+<li><a href="pdf/attention-qkv.pdf" target="_blank">Self-Attention</a></li>
+<li><a href="pdf/position-mask.pdf" target="_blank">位置埋め込みと因果マスク</a></li>
+<li><a href="pdf/multihead-ffn.pdf" target="_blank">Multi-Head Attention と FFN</a></li>
+<li><a href="pdf/transformer-block.pdf" target="_blank">Transformer ブロック</a></li>
+<li><a href="pdf/gpt-training.pdf" target="_blank">GPT の訓練</a></li>
+<li><a href="pdf/sampling.pdf" target="_blank">サンプリング</a></li>
+<li><a href="pdf/to-chatgpt.pdf" target="_blank">ChatGPT との違い</a></li>
+<li><a href="pdf/bungo-project.pdf" target="_blank">最終プロジェクト：作家の文体で書く GPT</a></li>
 </ul>
 </div>
 <div id="参考資料-回数外" class="sec">
@@ -245,9 +247,8 @@ Attention を開けて GPT を組む
 </div>
 <div class="grid app dl">
 <ul>
-<li><a href="pdf/bpe-appendix.pdf" target="_blank">BPEトークナイザを自作する</a></li>
-<li><a href="pdf/rnn-history-appendix.pdf" target="_blank">RNN小史 — 記憶を手渡す機械</a></li>
-<li><a href="pdf/scaling-appendix.pdf" target="_blank">スケーリング則の直感</a></li>
+<li><a href="pdf/bpe-appendix.pdf" target="_blank">BPE トークナイザ</a></li>
+<li><a href="pdf/scaling-appendix.pdf" target="_blank">スケーリング則</a></li>
 </ul>
 </div>
 </div>

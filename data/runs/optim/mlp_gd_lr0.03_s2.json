@@ -1,0 +1,33 @@
+{
+ "opt": "gd",
+ "lr": 0.03,
+ "seed": 2,
+ "train_pairs": 10260,
+ "rows": [
+  {
+   "step": 1,
+   "train_loss": 4.3739,
+   "val_loss": 4.3633
+  },
+  {
+   "step": 300,
+   "train_loss": 3.0292,
+   "val_loss": 3.0485
+  },
+  {
+   "step": 1000,
+   "train_loss": 2.6768,
+   "val_loss": 2.6976
+  },
+  {
+   "step": 3000,
+   "train_loss": 2.4883,
+   "val_loss": 2.5305
+  },
+  {
+   "step": 10000,
+   "train_loss": 2.2625,
+   "val_loss": 2.4039
+  }
+ ]
+}

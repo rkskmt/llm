@@ -10,7 +10,7 @@
   <meta name="generator" content="quarto-1.10.19">
 
   <meta name="author" content="rkskmt">
-  <title>LLM Lectures – BPEトークナイザを自作する</title>
+  <title>LLM Lectures – BPE トークナイザ</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimal-ui">
@@ -196,6 +196,8 @@
   </style>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="custom.css">
+  <!-- Not deferred: it must set its MathJax hook before MathJax loads. -->
+  <script src="double-struck.js"></script>
   <script>
   // MathJax v2's HTML-CSS renderer (Quarto hardcodes config=TeX-AMS_HTML-full)
   // measures glyph widths in the live DOM, so when its TeX webfonts arrive
@@ -255,15 +257,15 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="6ab31ff7a1f34aca188d8f12820147f8c6cdcaf4">
+  <meta name="qmd-web-source" content="a646066374612744b4279243120992f9b7fc731e">
 </head>
 <body class="quarto-light">
   <div class="reveal">
     <div class="slides">
 
 <section id="title-slide" class="quarto-title-block center">
-  <h1 class="title">BPEトークナイザを自作する</h1>
-  <p class="subtitle">参考資料 — ChatGPT の語彙はこうやって作られている</p>
+  <h1 class="title">BPE トークナイザ</h1>
+  <p class="subtitle">参考資料：サブワードの語彙の作り方</p>
 
 <div class="quarto-title-authors">
 <div class="quarto-title-author">
@@ -274,49 +276,52 @@ rkskmt
 </div>
 
 </section>
-<section id="なぜ文字をやめたくなるか" class="slide level2">
-<h2>なぜ文字をやめたくなるか</h2>
+<section id="文字単位の問題" class="slide level2">
+<h2>文字単位の問題</h2>
 <div class="slide-body">
 <ul>
-<li>本編の勘定（深く積む／ChatGPTまでの距離）を思い出す
+<li><a href="./transformer-block.html#peek-param-breakdown" class="peek">パラメータの内訳</a>で見たこと
 <ul>
-<li>文字レベル日本語は語彙3,045 — <strong>パラメータの大半</strong>が語彙の出入口に取られた</li>
-<li>窓（block_size=64）に<strong>64文字</strong>しか入らない — 長い話が読めない</li>
+<li>日本語の文字単位では語彙が3,045で、<strong>パラメータの大半</strong>が語彙の入口と出口に使われる</li>
+<li>入力（block_size=64）に<strong>64文字</strong>しか入らず、長い文章を扱えない</li>
 </ul></li>
-<li>語彙を「文字」より大きい単位にできれば、両方が一度に楽になる</li>
-<li>実物の LLM が使う単位：<strong>サブワード</strong>。その標準的な作り方が <strong>BPE</strong>（<span class="en"><strong>Byte Pair Encoding</strong></span>）</li>
+<li>トークンを文字より大きい単位にすれば、両方とも改善する</li>
+<li>実際の LLM が使う単位：<strong>サブワード</strong>
+<ul>
+<li>標準的な作り方が <strong>BPE</strong>（<span class="en">Byte Pair Encoding</span>）</li>
+</ul></li>
 </ul>
 </div>
 </section>
-<section id="アイデアは1行" class="slide level2">
-<h2>アイデアは1行</h2>
+<section id="bpebyte-pair-encoding" class="slide level2">
+<h2>BPE（<span class="en">Byte Pair Encoding</span>）</h2>
 <div class="slide-body">
-<div title="BPE のすべて">
+<div title="重要ポイント">
 <div class="callout callout-important callout-titled callout-style-default">
 <div class="callout-body">
 <div class="callout-title">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
-<p><strong>BPE のすべて</strong></p>
+<p><strong>重要ポイント</strong></p>
 </div>
 <div class="callout-content">
-<p><strong>一番よく隣り合うペアを、合体して新しい1トークンにする。</strong> これを繰り返すだけ。</p>
+<p><strong>最もよく隣り合うトークンの組を合体して、新しいトークンにする</strong>操作を繰り返す</p>
 </div>
 </div>
 </div>
 </div>
 <ul>
-<li>「数える」のは隣り合う2トークンの回数 — <span class="hl">バイグラム表の数え上げと同じ技</span></li>
-<li>合体するたびに語彙が1つ増え、文章は少し短くなる</li>
-<li>好きな語彙サイズになったらやめる（GPT-2 は約5万で停止）</li>
+<li>数えるのは隣り合う2トークンの回数（==<a href="./bigram-counting.html#peek-bigram-count" class="peek">バイグラムの数え方</a>と同じ==）</li>
+<li>合体するたびに語彙が1つ増え、トークン列は少し短くなる</li>
+<li>決めた語彙サイズになったら止める（GPT-2 は約5万）</li>
 </ul>
 </div>
 </section>
 <section id="peek-bpe" class="slide level2">
-<h2>実装 — 20回合体させる</h2>
+<h2>20回合体する</h2>
 <div class="slide-body">
-<div id="2b0e795a" class="cell" data-execution_count="1">
+<div id="ae440d38" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">from</span> collections <span class="im">import</span> Counter</span>
 <span id="cb1-2"><a aria-label="2"></a></span>
 <span id="cb1-3"><a aria-label="3"></a>text <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/neko.txt"</span>, encoding<span class="op">=</span><span class="st">"utf-8"</span>).read()[:<span class="dv">100000</span>]   <span class="co"># 前半10万字で実験</span></span>
@@ -346,18 +351,20 @@ rkskmt
 </div>
 </div>
 </section>
-<section id="機械が発見した単語" class="slide level2">
-<h2>機械が発見した「単語」</h2>
+<section id="合体でできたトークン" class="slide level2">
+<h2>合体でできたトークン</h2>
 <div class="slide-body">
 <ul>
-<li>20回の合体で生まれたトークン（前のスライドの出力）を、種類で仕分けると
+<li>20回の合体でできたトークン（前のスライドの出力）を種類で分けると
 <ul>
-<li>活用語尾・助詞のかたまり</li>
-<li>会話文の型（かぎ括弧の作法まで学んだ）</li>
-<li><span class="hl">単語そのもの</span></li>
+<li>活用語尾・助詞のまとまり</li>
+<li>会話文の形（かぎ括弧と組になる文字）</li>
+<li><span class="hl">単語</span></li>
 </ul></li>
-<li>単語の区切りを誰も教えていないのに、<strong>頻度だけで単語そのものが1トークンになった</strong></li>
-<li>ことばの地図の回と同じ結論 — 統計は構造を勝手に見つける</li>
+<li>単語の区切りを与えていないのに、<strong>回数だけで単語が1トークンになる</strong>
+<ul>
+<li>埋め込みと同じく、統計から言葉の構造が現れる</li>
+</ul></li>
 </ul>
 <div class="callout callout-note callout-titled callout-style-default">
 <div class="callout-body">
@@ -368,17 +375,26 @@ rkskmt
 <p><strong>ノート</strong></p>
 </div>
 <div class="callout-content">
-<p>実物の BPE は文字ではなく<strong>バイト列</strong>から始める（byte-level BPE）。 絵文字も外国語も取りこぼさないための工夫で、原理はこのページと同じ。</p>
+<ul>
+<li>実際の BPE は、文字ではなく<strong>バイト列</strong>から始める（byte-level BPE）
+<ul>
+<li>絵文字や外国語も語彙外にしないためで、原理はこのページと同じ</li>
+</ul></li>
+</ul>
 </div>
 </div>
 </div>
 </div>
 </section>
-<section id="語彙とのトレードオフ" class="slide level2">
-<h2>語彙とのトレードオフ</h2>
+<section id="語彙サイズとトークン数" class="slide level2">
+<h2>語彙サイズとトークン数</h2>
 <div class="slide-body">
 <ul>
-<li>合体を続けるほど：文章は短くなる（窓に長い話が入る）／語彙は増える（出入口が重くなる）</li>
+<li>合体を続けるほど
+<ul>
+<li>トークン列は短くなる（入力に長い文章が入る）</li>
+<li>語彙は増える（入口と出口のパラメータが増える）</li>
+</ul></li>
 </ul>
 <table class="caption-top">
 <thead>
@@ -407,7 +423,7 @@ rkskmt
 </tbody>
 </table>
 <ul>
-<li>「どこでやめるか」は設計判断 — 実物は数万で手を打っている</li>
+<li>どこで止めるかは設計で決める（実際の LLM は数万）</li>
 </ul>
 <div class="callout callout-tip callout-titled callout-style-default">
 <div class="callout-body">
@@ -418,23 +434,23 @@ rkskmt
 <p><strong>ヒント</strong></p>
 </div>
 <div class="callout-content">
-<p>LLM の料金や文脈長が「トークン数」で数えられている理由が、これで足元から説明できる。</p>
+<p>LLM の料金や文脈長がトークン数で数えられるのは、計算がこの単位で行われるため</p>
 </div>
 </div>
 </div>
 </div>
 </section>
-<section id="演習合体を伸ばす" class="slide level2 scrollable">
-<h2>演習：合体を伸ばす</h2>
+<section id="演習合体の回数を増やす" class="slide level2 scrollable">
+<h2>演習：合体の回数を増やす</h2>
 <div class="slide-body">
-<p><a href="#/peek-bpe" class="peek">本編のコード</a> の合体回数を増やして、語彙の育ち方を観察せよ。</p>
-<ol start="0" type="1">
+<p><a href="#/peek-bpe" class="peek">本編のコード</a>の合体の回数を増やし、できるトークンの変化を調べよ。</p>
+<ol start="0">
 <li><a href="data/neko.txt">neko.txt</a> を <code>data/</code> に配置し、本編のコードを実行</li>
 <li><code>range(20)</code> を <code>range(100)</code> にして再実行</li>
 <li><code>merges</code> の中で<strong>一番長いトークン</strong>を表示（<code>max(merges, key=len)</code>）</li>
 <li>トークン数の減り方（100,000 → ?）も表示</li>
 </ol>
-<div id="de4649b8" class="cell" data-execution_count="2">
+<div id="049ac83b" class="cell" data-execution_count="2">
 <details class="code-fold">
 <summary>解答例を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="im">from</span> collections <span class="im">import</span> Counter</span>

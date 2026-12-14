@@ -1,0 +1,648 @@
+{
+ "residual_grad": {
+  "default_depth1": {
+   "plain": [
+    0.336,
+    0.391,
+    0.328,
+    0.442,
+    0.429,
+    0.418,
+    0.376,
+    0.181,
+    0.379,
+    0.424
+   ],
+   "residual": [
+    0.879,
+    1.14,
+    0.989,
+    0.915,
+    1.19,
+    0.926,
+    1.09,
+    1.1,
+    0.905,
+    0.867
+   ],
+   "plain_exact_zero": 0
+  },
+  "default_depth2": {
+   "plain": [
+    0.137,
+    0.135,
+    0.201,
+    0.135,
+    0.165,
+    0.216,
+    0.176,
+    0.104,
+    0.15,
+    0.178
+   ],
+   "residual": [
+    1.03,
+    1.12,
+    0.964,
+    0.857,
+    0.941,
+    1.06,
+    1.34,
+    1.06,
+    0.773,
+    1.26
+   ],
+   "plain_exact_zero": 0
+  },
+  "default_depth4": {
+   "plain": [
+    0.0322,
+    0.027,
+    0.0359,
+    0.0126,
+    0.0529,
+    0.0171,
+    0.0219,
+    0.013,
+    0.0281,
+    0.0217
+   ],
+   "residual": [
+    1.42,
+    1.66,
+    1.51,
+    1.55,
+    1.51,
+    1.21,
+    1.18,
+    1.34,
+    1.77,
+    1.97
+   ],
+   "plain_exact_zero": 0
+  },
+  "default_depth6": {
+   "plain": [
+    0.00357,
+    0.0031,
+    0.00039,
+    0.00439,
+    0.00617,
+    0.00107,
+    0.00154,
+    0.00206,
+    0.00228,
+    0.00535
+   ],
+   "residual": [
+    2.25,
+    1.88,
+    2.21,
+    2.5,
+    4.29,
+    1.83,
+    4.1,
+    3.01,
+    2.31,
+    2.74
+   ],
+   "plain_exact_zero": 0
+  },
+  "default_depth8": {
+   "plain": [
+    0.000399,
+    0.000277,
+    0.000981,
+    0.000348,
+    8.05e-05,
+    1.61e-05,
+    0.000513,
+    0.00175,
+    0.000302,
+    0.0008
+   ],
+   "residual": [
+    3.65,
+    4.37,
+    3.29,
+    4.51,
+    6.61,
+    2.35,
+    6.84,
+    7.56,
+    4.28,
+    4.52
+   ],
+   "plain_exact_zero": 0
+  },
+  "default_depth10": {
+   "plain": [
+    3.48e-05,
+    9.5e-05,
+    1.75e-05,
+    6.9e-05,
+    0.000125,
+    7.97e-06,
+    9.82e-05,
+    3.61e-05,
+    0.000309,
+    2.57e-05
+   ],
+   "residual": [
+    6.94,
+    6.05,
+    6.33,
+    5.5,
+    5.55,
+    3.6,
+    14.4,
+    10.5,
+    6.71,
+    7.16
+   ],
+   "plain_exact_zero": 0
+  },
+  "default_depth15": {
+   "plain": [
+    7.77e-08,
+    1.54e-07,
+    4.45e-08,
+    1.75e-07,
+    2.89e-07,
+    9.23e-07,
+    3.22e-07,
+    3.46e-06,
+    7.05e-06,
+    1.43e-06
+   ],
+   "residual": [
+    15.2,
+    23.6,
+    22.0,
+    12.6,
+    16.8,
+    10.2,
+    56.1,
+    42.8,
+    25.8,
+    15.0
+   ],
+   "plain_exact_zero": 0
+  },
+  "default_depth20": {
+   "plain": [
+    9.23e-10,
+    2.82e-09,
+    2.01e-10,
+    2.34e-08,
+    2.84e-09,
+    6.84e-09,
+    1.25e-08,
+    1.21e-08,
+    4.45e-09,
+    1.5e-09
+   ],
+   "residual": [
+    72.4,
+    57.5,
+    43.7,
+    43.0,
+    94.7,
+    51.9,
+    130.0,
+    207.0,
+    88.5,
+    69.4
+   ],
+   "plain_exact_zero": 0
+  },
+  "he_depth1": {
+   "plain": [
+    0.872,
+    0.707,
+    1.02,
+    0.963,
+    0.971,
+    1.01,
+    1.44,
+    0.924,
+    0.864,
+    0.874
+   ],
+   "residual": [
+    1.45,
+    1.13,
+    1.44,
+    1.34,
+    1.24,
+    1.39,
+    1.11,
+    1.55,
+    1.52,
+    1.11
+   ],
+   "plain_exact_zero": 0
+  },
+  "he_depth2": {
+   "plain": [
+    0.973,
+    1.1,
+    0.731,
+    0.755,
+    2.15,
+    0.869,
+    1.15,
+    1.25,
+    1.41,
+    1.25
+   ],
+   "residual": [
+    1.83,
+    2.81,
+    2.22,
+    1.59,
+    2.66,
+    2.42,
+    1.89,
+    2.47,
+    2.73,
+    1.71
+   ],
+   "plain_exact_zero": 0
+  },
+  "he_depth4": {
+   "plain": [
+    0.866,
+    0.829,
+    1.73,
+    1.95,
+    0.953,
+    1.86,
+    0.779,
+    1.18,
+    1.07,
+    1.97
+   ],
+   "residual": [
+    5.85,
+    4.79,
+    8.85,
+    6.81,
+    7.4,
+    8.11,
+    8.1,
+    8.61,
+    9.76,
+    8.99
+   ],
+   "plain_exact_zero": 0
+  },
+  "he_depth6": {
+   "plain": [
+    0.5,
+    0.909,
+    0.917,
+    4.39,
+    0.956,
+    1.13,
+    2.77,
+    0.709,
+    2.39,
+    0.297
+   ],
+   "residual": [
+    13.4,
+    16.1,
+    15.5,
+    47.1,
+    15.4,
+    19.3,
+    48.5,
+    24.3,
+    27.9,
+    26.4
+   ],
+   "plain_exact_zero": 0
+  },
+  "he_depth8": {
+   "plain": [
+    0.346,
+    0.148,
+    1.27,
+    0.788,
+    1.1,
+    0.965,
+    0.834,
+    0.569,
+    1.89,
+    0.169
+   ],
+   "residual": [
+    38.4,
+    39.4,
+    59.1,
+    49.6,
+    65.0,
+    47.2,
+    72.9,
+    43.4,
+    146.0,
+    48.6
+   ],
+   "plain_exact_zero": 0
+  },
+  "he_depth10": {
+   "plain": [
+    0.189,
+    2.68,
+    0.641,
+    0.697,
+    0.891,
+    0.772,
+    0.349,
+    0.808,
+    0.944,
+    3.48
+   ],
+   "residual": [
+    63.9,
+    170.0,
+    165.0,
+    157.0,
+    200.0,
+    54.6,
+    215.0,
+    211.0,
+    111.0,
+    226.0
+   ],
+   "plain_exact_zero": 0
+  },
+  "he_depth15": {
+   "plain": [
+    1.75,
+    0.239,
+    2.3,
+    0.0512,
+    0.428,
+    0.135,
+    0.223,
+    1.39,
+    0.756,
+    0.297
+   ],
+   "residual": [
+    4110.0,
+    2870.0,
+    2500.0,
+    2750.0,
+    1070.0,
+    647.0,
+    1300.0,
+    1250.0,
+    700.0,
+    1560.0
+   ],
+   "plain_exact_zero": 0
+  },
+  "he_depth20": {
+   "plain": [
+    0.608,
+    1.45,
+    0.637,
+    0.275,
+    0.156,
+    0.0381,
+    0.327,
+    0.074,
+    0.626,
+    0.211
+   ],
+   "residual": [
+    59400.0,
+    24800.0,
+    58300.0,
+    19800.0,
+    49800.0,
+    9230.0,
+    12500.0,
+    26900.0,
+    18700.0,
+    6420.0
+   ],
+   "plain_exact_zero": 0
+  }
+ },
+ "head_saturation": {
+  "seed0_scale1": {
+   "raw": {
+    "mean_max_weight": 0.0651,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4215,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0665,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4197,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed0_scale2": {
+   "raw": {
+    "mean_max_weight": 0.2324,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 2.7556,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0665,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4197,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed0_scale4": {
+   "raw": {
+    "mean_max_weight": 0.7091,
+    "frac_rows_max_gt_0.9": 0.25,
+    "mean_entropy": 0.8389,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0665,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4197,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed0_scale8": {
+   "raw": {
+    "mean_max_weight": 0.9264,
+    "frac_rows_max_gt_0.9": 0.7679,
+    "mean_entropy": 0.1872,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0665,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4197,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed0_scale16": {
+   "raw": {
+    "mean_max_weight": 0.9887,
+    "frac_rows_max_gt_0.9": 0.9643,
+    "mean_entropy": 0.0371,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0665,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4197,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed1_scale1": {
+   "raw": {
+    "mean_max_weight": 0.0689,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4142,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0685,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4142,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed1_scale2": {
+   "raw": {
+    "mean_max_weight": 0.2624,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 2.6644,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0685,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4142,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed1_scale4": {
+   "raw": {
+    "mean_max_weight": 0.7474,
+    "frac_rows_max_gt_0.9": 0.375,
+    "mean_entropy": 0.7348,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0685,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4142,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed1_scale8": {
+   "raw": {
+    "mean_max_weight": 0.9466,
+    "frac_rows_max_gt_0.9": 0.8214,
+    "mean_entropy": 0.1433,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0685,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4142,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed1_scale16": {
+   "raw": {
+    "mean_max_weight": 0.9908,
+    "frac_rows_max_gt_0.9": 0.9643,
+    "mean_entropy": 0.0252,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0685,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4142,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed2_scale1": {
+   "raw": {
+    "mean_max_weight": 0.0654,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4214,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0659,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4201,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed2_scale2": {
+   "raw": {
+    "mean_max_weight": 0.2341,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 2.7663,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0659,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4201,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed2_scale4": {
+   "raw": {
+    "mean_max_weight": 0.6968,
+    "frac_rows_max_gt_0.9": 0.3214,
+    "mean_entropy": 0.8714,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0659,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4201,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed2_scale8": {
+   "raw": {
+    "mean_max_weight": 0.9112,
+    "frac_rows_max_gt_0.9": 0.6964,
+    "mean_entropy": 0.2289,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0659,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4201,
+    "uniform_entropy_mean": 3.4743
+   }
+  },
+  "seed2_scale16": {
+   "raw": {
+    "mean_max_weight": 0.9856,
+    "frac_rows_max_gt_0.9": 0.9464,
+    "mean_entropy": 0.0417,
+    "uniform_entropy_mean": 3.4743
+   },
+   "layernorm_first": {
+    "mean_max_weight": 0.0659,
+    "frac_rows_max_gt_0.9": 0.0,
+    "mean_entropy": 3.4201,
+    "uniform_entropy_mean": 3.4743
+   }
+  }
+ }
+}

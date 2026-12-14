@@ -1,8 +1,7 @@
 {
- "iters": 3500,
- "params": 817125,
- "total_sec": 470.3,
- "threads": 1,
+ "iters": 2500,
+ "val_loss": 3.6129,
+ "from_run": "main",
  "batch": 32,
  "lr": 0.001,
  "n_embd": 96,

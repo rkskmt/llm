@@ -10,7 +10,7 @@
   <meta name="generator" content="quarto-1.10.19">
 
   <meta name="author" content="rkskmt">
-  <title>LLM Lectures – 最終プロジェクト：推し文豪ボット</title>
+  <title>LLM Lectures – 最終プロジェクト：作家の文体で書く GPT</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimal-ui">
@@ -196,6 +196,8 @@
   </style>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="custom.css">
+  <!-- Not deferred: it must set its MathJax hook before MathJax loads. -->
+  <script src="double-struck.js"></script>
   <script>
   // MathJax v2's HTML-CSS renderer (Quarto hardcodes config=TeX-AMS_HTML-full)
   // measures glyph widths in the live DOM, so when its TeX webfonts arrive
@@ -255,15 +257,15 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="dda0e31ac3e87f21a0cc516d59f29757bdbd60d5">
+  <meta name="qmd-web-source" content="15d9683b6181fea18b5ebca52479775a8c778145">
 </head>
 <body class="quarto-light">
   <div class="reveal">
     <div class="slides">
 
 <section id="title-slide" class="quarto-title-block center">
-  <h1 class="title">最終プロジェクト：推し文豪ボット</h1>
-  <p class="subtitle">自分のGPTを育てる — そして文豪テストの答え合わせ</p>
+  <h1 class="title">最終プロジェクト：作家の文体で書く GPT</h1>
+  <p class="subtitle">青空文庫の作品で GPT を訓練する</p>
 
 <div class="quarto-title-authors">
 <div class="quarto-title-author">
@@ -274,50 +276,54 @@ rkskmt
 </div>
 
 </section>
-<section id="文豪テスト開封" class="slide level2">
-<h2>文豪テスト、開封</h2>
+<section id="冒頭の4つの文章答え" class="slide level2">
+<h2>冒頭の4つの文章：答え</h2>
 <div class="slide-body">
-<p>初回の4つの文章。投票の結果を覚えているだろうか。</p>
 <table class="caption-top">
 <thead>
 <tr class="header">
 <th></th>
-<th>正体</th>
+<th>答え</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td>A（喜多床へ行って顔さえ剃って貰やあ…）</td>
-<td><strong>本物の漱石</strong></td>
+<td><strong>漱石の原文</strong></td>
 </tr>
 <tr class="even">
-<td>B（元来主人のように関する主人は…）</td>
-<td><span class="hl">機械</span></td>
+<td>B（主人はその日は無論と云うよりした…）</td>
+<td><span class="hl">生成文</span></td>
 </tr>
 <tr class="odd">
 <td>C（迷亭はとぼけた顔をして…）</td>
-<td><strong>本物の漱石</strong></td>
+<td><strong>漱石の原文</strong></td>
 </tr>
 <tr class="even">
-<td>D（まあどうですか、全く君の事じゃ…）</td>
-<td><span class="hl">機械</span></td>
+<td>D（主人、しかしきりになって…）</td>
+<td><span class="hl">生成文</span></td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li>B と D を書いたのは：<strong>82万パラメータ・『吾輩は猫である』1冊・3,500回訓練</strong>の文字レベルGPT</li>
-<li>つまり、君たちが前回まで動かしてきた <code>ckpt_best.pt</code> <strong>そのもの</strong>（temperature 0.8・top-k 40）</li>
-<li>初回の「怪しい箇所」の採点表を取ってある人は、ここで答え合わせを — 君の目は機械のしっぽを掴んでいたか</li>
+<li>B と D を生成したのは、<strong>82万パラメータ・『吾輩は猫である』1冊・2,500回訓練</strong>の文字単位の GPT
+<ul>
+<li>これまで使ってきた <code>ckpt_best.npz</code>（temperature 0.8・top-k 40）</li>
+</ul></li>
+<li>最初の回の採点表を残している人は、ここで答え合わせをする</li>
 </ul>
 </div>
 </section>
-<section id="偽物の正体" class="slide level2">
-<h2>偽物の正体</h2>
+<section id="生成文の特徴" class="slide level2">
+<h2>生成文の特徴</h2>
 <div class="slide-body">
 <ul>
-<li>生成文と本文の一致は最長でも<strong>9文字</strong> — 暗記の吐き出しではなく、<strong>文体の統計</strong>が書いた偽物</li>
-<li>よく読めば文法は壊れている。それでも投票が割れるのは、<span class="hl">「漱石の音」が確かに写っている</span>から</li>
-<li>32万字の訓練でこれなら、<strong>推し作家</strong>ならどうなる？ — というのが今日の全部</li>
+<li>生成文と本文の一致は、最長でも<strong>9文字</strong>
+<ul>
+<li>本文を覚えて出したのではなく、<strong>文字の並びの統計</strong>から生成した文</li>
+</ul></li>
+<li>文法は崩れているが、それでも投票が分かれるのは、<span class="hl">漱石らしい音の並びが表れている</span>ため</li>
+<li>32万字の訓練でこの程度の文になる。好きな作家の作品ではどうなるか</li>
 </ul>
 <div title="最終プロジェクト">
 <div class="callout callout-important callout-titled callout-style-default">
@@ -329,15 +335,18 @@ rkskmt
 <p><strong>最終プロジェクト</strong></p>
 </div>
 <div class="callout-content">
-<p>青空文庫から好きな作家・作品を選び、自分のGPTを育て、<strong>偽物の一文</strong>を提出せよ。 最終日は全員の偽物＋本物でクラス対抗・文豪テスト大会を開く。</p>
+<ul>
+<li>青空文庫から好きな作家・作品を選び、自分の GPT を訓練して、<strong>生成文</strong>を提出せよ</li>
+<li>最終日に、全員の生成文と原文で、見分けの投票を行う</li>
+</ul>
 </div>
 </div>
 </div>
 </div>
 </div>
 </section>
-<section id="段階で仕上げる" class="slide level2">
-<h2>3段階で仕上げる</h2>
+<section id="つの段階" class="slide level2">
+<h2>3つの段階</h2>
 <div class="slide-body">
 <table class="caption-top">
 <colgroup>
@@ -348,55 +357,55 @@ rkskmt
 <thead>
 <tr class="header">
 <th>段階</th>
-<th>見せるもの</th>
-<th>完了の目印</th>
+<th>示すもの</th>
+<th>完了の条件</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><strong>材料検査</strong></td>
+<td><strong>データの確認</strong></td>
 <td>作家・作品名、字数、語彙サイズ、冒頭200字</td>
-<td>洗った本文が読める</td>
+<td>前処理した本文が読める</td>
 </tr>
 <tr class="even">
-<td><strong>試運転</strong></td>
+<td><strong>試しの訓練</strong></td>
 <td>500回までの train / val、所要時間</td>
-<td><code>my_ckpt_500.pt</code> ができる</td>
+<td><code>my_ckpt_500.npz</code> ができる</td>
 </tr>
 <tr class="odd">
 <td><strong>本番</strong></td>
-<td>選んだ重み、偽物と本物、生成のツマミ</td>
-<td>選択理由を説明できる</td>
+<td>選んだ重み、生成文と原文、生成の設定</td>
+<td>選んだ理由を説明できる</td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li>途中で失敗しても、最後に成功した段階から再開する</li>
+<li>途中で失敗したら、最後に成功した段階から再開する</li>
 <li>最終日に初めて訓練するのではなく、段階ごとに動作を確かめる</li>
 </ul>
 </div>
 </section>
-<section id="材料選び-青空文庫" class="slide level2">
-<h2>材料選び — 青空文庫</h2>
+<section id="データ青空文庫" class="slide level2">
+<h2>データ：青空文庫</h2>
 <div class="slide-body">
 <ul>
-<li><a href="https://www.aozora.gr.jp/">青空文庫</a> は著作権の切れた作品の宝庫（漱石・太宰・芥川・賢治・乱歩……）</li>
-<li>作品の<strong>図書カード</strong>から「テキストファイル（ルビあり）」の zip をダウンロード → 解凍して <code>.txt</code> を <code>data/</code> に置く</li>
+<li><a href="https://www.aozora.gr.jp/">青空文庫</a>：著作権の切れた作品を公開しているサイト（漱石・太宰・芥川・賢治・乱歩など）</li>
+<li>作品の<strong>図書カード</strong>から「テキストファイル（ルビあり）」の zip をダウンロードし、解凍した <code>.txt</code> を <code>data/</code> に置く</li>
 </ul>
-<div title="材料の量が成績を決める">
+<div title="重要ポイント">
 <div class="callout callout-important callout-titled callout-style-default">
 <div class="callout-body">
 <div class="callout-title">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
-<p><strong>材料の量が成績を決める</strong></p>
+<p><strong>重要ポイント</strong></p>
 </div>
 <div class="callout-content">
 <ul>
-<li><strong>10万字以上</strong>が快適圏（長編1本、または短編の詰め合わせ）</li>
-<li>短い作品は速く仕上がるが、<strong>すぐ過学習する</strong>（後述の実測を見よ）</li>
-<li>短編派は同じ作家の複数作品を1ファイルに<strong>連結</strong>するのがおすすめ</li>
+<li><strong>10万字以上</strong>あると訓練しやすい（長編1本、または短編の組み合わせ）</li>
+<li>短い作品は訓練が速いが、<strong>すぐに過学習する</strong>（後の実測を参照）</li>
+<li>短編を使うなら、同じ作家の複数の作品を1つのファイルに<strong>つなげる</strong></li>
 </ul>
 </div>
 </div>
@@ -404,18 +413,18 @@ rkskmt
 </div>
 </div>
 </section>
-<section id="下ごしらえ-ルビと注記を洗う" class="slide level2">
-<h2>下ごしらえ — ルビと注記を洗う</h2>
+<section id="前処理ルビと注記を取り除く" class="slide level2">
+<h2>前処理：ルビと注記を取り除く</h2>
 <div class="slide-body">
 <ul>
-<li>青空文庫のテキストは Shift_JIS で、ルビ《…》や注記［＃…］が混ざっている。洗ってから使う</li>
+<li>青空文庫のテキストは Shift_JIS で、ルビ《…》や注記［＃…］を含むので、取り除いてから使う</li>
 </ul>
-<div id="ee243b74" class="cell">
+<div id="b9b8aec7" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> re</span>
 <span id="cb1-2"><a aria-label="2"></a></span>
-<span id="cb1-3"><a aria-label="3"></a>raw <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/ginga_tetsudo.txt"</span>, encoding<span class="op">=</span><span class="st">"cp932"</span>).read()   <span class="co"># DLした生テキスト</span></span>
+<span id="cb1-3"><a aria-label="3"></a>raw <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/ginga_tetsudo.txt"</span>, encoding<span class="op">=</span><span class="st">"cp932"</span>).read()   <span class="co"># ダウンロードしたテキスト</span></span>
 <span id="cb1-4"><a aria-label="4"></a></span>
-<span id="cb1-5"><a aria-label="5"></a>parts <span class="op">=</span> re.split(<span class="vs">r"-</span><span class="op">{10,}</span><span class="ch">\r</span><span class="op">?</span><span class="ch">\n</span><span class="vs">"</span>, raw)      <span class="co"># 冒頭の説明書きを外す</span></span>
+<span id="cb1-5"><a aria-label="5"></a>parts <span class="op">=</span> re.split(<span class="vs">r"-</span><span class="op">{10,}</span><span class="ch">\r</span><span class="op">?</span><span class="ch">\n</span><span class="vs">"</span>, raw)      <span class="co"># 冒頭の説明を外す</span></span>
 <span id="cb1-6"><a aria-label="6"></a>body <span class="op">=</span> parts[<span class="dv">2</span>]</span>
 <span id="cb1-7"><a aria-label="7"></a>body <span class="op">=</span> re.split(<span class="vs">r"</span><span class="ch">\r</span><span class="op">?</span><span class="ch">\n</span><span class="vs">底本："</span>, body)[<span class="dv">0</span>]    <span class="co"># 末尾の書誌情報を外す</span></span>
 <span id="cb1-8"><a aria-label="8"></a>body <span class="op">=</span> body.replace(<span class="st">"｜"</span>, <span class="st">""</span>)</span>
@@ -428,85 +437,88 @@ rkskmt
 <span id="cb1-15"><a aria-label="15"></a><span class="bu">print</span>(body[:<span class="dv">200</span>])</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <ul>
-<li>複数作品を使う場合は、この処理を作品ごとに行って <code>body</code> を足し合わせる</li>
-<li><strong>最初に「字数と語彙」を必ず表示する</strong> — 材料の下見をしない料理人にならない</li>
+<li>複数の作品を使う場合は、作品ごとにこの処理をして <code>body</code> をつなげる</li>
+<li><strong>最初に字数と語彙サイズを表示して</strong>、データを確かめる</li>
 </ul>
 </div>
 </section>
-<section id="育てる-道具はすべて手元にある" class="slide level2">
-<h2>育てる — 道具はすべて手元にある</h2>
+<section id="訓練のコード" class="slide level2">
+<h2>訓練のコード</h2>
 <div class="slide-body">
 <ul>
-<li>訓練コードは<strong>小さなGPTの回のものを1行だけ差し替える</strong>：読み込むファイル名だけ</li>
-<li><a href="tools/refimpl/gpt.py">gpt.py</a> を自分のスクリプトと同じフォルダに置く（小さなGPTの回と同じ配置）</li>
+<li><a href="./gpt-training.html#peek-gpt-train" class="peek">GPT の訓練</a>のコードで、読み込むファイル名だけを変える</li>
+<li><a href="tools/refimpl/gpt.py">gpt.py</a> を自分のスクリプトと同じフォルダに置く</li>
 </ul>
-<div id="00167cc4" class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a aria-label="1"></a><span class="im">import</span> time</span>
-<span id="cb2-2"><a aria-label="2"></a></span>
-<span id="cb2-3"><a aria-label="3"></a><span class="im">import</span> torch</span>
-<span id="cb2-4"><a aria-label="4"></a><span class="im">import</span> torch.nn.functional <span class="im">as</span> F</span>
-<span id="cb2-5"><a aria-label="5"></a><span class="im">from</span> gpt <span class="im">import</span> GPT</span>
-<span id="cb2-6"><a aria-label="6"></a></span>
-<span id="cb2-7"><a aria-label="7"></a>torch.set_num_threads(<span class="dv">1</span>)</span>
-<span id="cb2-8"><a aria-label="8"></a>text <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/mybungo.txt"</span>, encoding<span class="op">=</span><span class="st">"utf-8"</span>).read()   <span class="co"># ← ここだけ差し替え</span></span>
+<div id="19c7d692" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a aria-label="1"></a><span class="im">import</span> os</span>
+<span id="cb2-2"><a aria-label="2"></a>os.environ[<span class="st">"OPENBLAS_NUM_THREADS"</span>] <span class="op">=</span> <span class="st">"1"</span>   <span class="co"># numpy を読み込む前に書く：行列積を1スレッドで計算する</span></span>
+<span id="cb2-3"><a aria-label="3"></a><span class="im">import</span> time</span>
+<span id="cb2-4"><a aria-label="4"></a></span>
+<span id="cb2-5"><a aria-label="5"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb2-6"><a aria-label="6"></a><span class="im">from</span> gpt <span class="im">import</span> GPT, AdamW, cross_entropy, save</span>
+<span id="cb2-7"><a aria-label="7"></a></span>
+<span id="cb2-8"><a aria-label="8"></a>text <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/mybungo.txt"</span>, encoding<span class="op">=</span><span class="st">"utf-8"</span>).read()   <span class="co"># ← ここだけ変える</span></span>
 <span id="cb2-9"><a aria-label="9"></a>chars <span class="op">=</span> <span class="bu">sorted</span>(<span class="bu">set</span>(text))</span>
 <span id="cb2-10"><a aria-label="10"></a>stoi <span class="op">=</span> {c: i <span class="cf">for</span> i, c <span class="kw">in</span> <span class="bu">enumerate</span>(chars)}</span>
-<span id="cb2-11"><a aria-label="11"></a>data <span class="op">=</span> torch.tensor([stoi[c] <span class="cf">for</span> c <span class="kw">in</span> text])</span>
+<span id="cb2-11"><a aria-label="11"></a>data <span class="op">=</span> np.array([stoi[c] <span class="cf">for</span> c <span class="kw">in</span> text])</span>
 <span id="cb2-12"><a aria-label="12"></a>n <span class="op">=</span> <span class="bu">int</span>(<span class="bu">len</span>(data) <span class="op">*</span> <span class="fl">0.9</span>)</span>
 <span id="cb2-13"><a aria-label="13"></a>train_data, val_data <span class="op">=</span> data[:n], data[n:]</span>
 <span id="cb2-14"><a aria-label="14"></a></span>
 <span id="cb2-15"><a aria-label="15"></a><span class="kw">def</span> get_batch(d):</span>
-<span id="cb2-16"><a aria-label="16"></a>    ix <span class="op">=</span> torch.randint(<span class="bu">len</span>(d) <span class="op">-</span> <span class="dv">65</span>, (<span class="dv">32</span>,))</span>
-<span id="cb2-17"><a aria-label="17"></a>    x <span class="op">=</span> torch.stack([d[i:i <span class="op">+</span> <span class="dv">64</span>] <span class="cf">for</span> i <span class="kw">in</span> ix])</span>
-<span id="cb2-18"><a aria-label="18"></a>    y <span class="op">=</span> torch.stack([d[i <span class="op">+</span> <span class="dv">1</span>:i <span class="op">+</span> <span class="dv">65</span>] <span class="cf">for</span> i <span class="kw">in</span> ix])</span>
+<span id="cb2-16"><a aria-label="16"></a>    ix <span class="op">=</span> np.random.randint(<span class="bu">len</span>(d) <span class="op">-</span> <span class="dv">65</span>, size<span class="op">=</span><span class="dv">32</span>)</span>
+<span id="cb2-17"><a aria-label="17"></a>    x <span class="op">=</span> np.stack([d[i:i <span class="op">+</span> <span class="dv">64</span>] <span class="cf">for</span> i <span class="kw">in</span> ix])</span>
+<span id="cb2-18"><a aria-label="18"></a>    y <span class="op">=</span> np.stack([d[i <span class="op">+</span> <span class="dv">1</span>:i <span class="op">+</span> <span class="dv">65</span>] <span class="cf">for</span> i <span class="kw">in</span> ix])</span>
 <span id="cb2-19"><a aria-label="19"></a>    <span class="cf">return</span> x, y</span>
 <span id="cb2-20"><a aria-label="20"></a></span>
-<span id="cb2-21"><a aria-label="21"></a>torch.manual_seed(<span class="dv">42</span>)</span>
-<span id="cb2-22"><a aria-label="22"></a>model <span class="op">=</span> GPT(vocab_size<span class="op">=</span><span class="bu">len</span>(chars), n_embd<span class="op">=</span><span class="dv">96</span>, n_head<span class="op">=</span><span class="dv">4</span>, n_layer<span class="op">=</span><span class="dv">2</span>, block_size<span class="op">=</span><span class="dv">64</span>)</span>
-<span id="cb2-23"><a aria-label="23"></a>opt <span class="op">=</span> torch.optim.AdamW(model.parameters(), lr<span class="op">=</span><span class="fl">1e-3</span>)</span>
-<span id="cb2-24"><a aria-label="24"></a></span>
-<span id="cb2-25"><a aria-label="25"></a>MAX_ITERS <span class="op">=</span> <span class="dv">1000</span></span>
-<span id="cb2-26"><a aria-label="26"></a>started <span class="op">=</span> time.perf_counter()</span>
-<span id="cb2-27"><a aria-label="27"></a></span>
-<span id="cb2-28"><a aria-label="28"></a><span class="cf">for</span> it <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, MAX_ITERS <span class="op">+</span> <span class="dv">1</span>):</span>
-<span id="cb2-29"><a aria-label="29"></a>    xb, yb <span class="op">=</span> get_batch(train_data)</span>
-<span id="cb2-30"><a aria-label="30"></a>    opt.zero_grad()</span>
-<span id="cb2-31"><a aria-label="31"></a>    loss <span class="op">=</span> F.cross_entropy(model(xb).view(<span class="op">-</span><span class="dv">1</span>, <span class="bu">len</span>(chars)), yb.view(<span class="op">-</span><span class="dv">1</span>))</span>
-<span id="cb2-32"><a aria-label="32"></a>    loss.backward()</span>
+<span id="cb2-21"><a aria-label="21"></a>cfg <span class="op">=</span> <span class="bu">dict</span>(n_embd<span class="op">=</span><span class="dv">96</span>, n_head<span class="op">=</span><span class="dv">4</span>, n_layer<span class="op">=</span><span class="dv">2</span>, block_size<span class="op">=</span><span class="dv">64</span>)</span>
+<span id="cb2-22"><a aria-label="22"></a>np.random.seed(<span class="dv">42</span>)</span>
+<span id="cb2-23"><a aria-label="23"></a>model <span class="op">=</span> GPT(vocab_size<span class="op">=</span><span class="bu">len</span>(chars), <span class="op">**</span>cfg)</span>
+<span id="cb2-24"><a aria-label="24"></a>opt <span class="op">=</span> AdamW(model.params(), lr<span class="op">=</span><span class="fl">1e-3</span>)</span>
+<span id="cb2-25"><a aria-label="25"></a></span>
+<span id="cb2-26"><a aria-label="26"></a>MAX_ITERS <span class="op">=</span> <span class="dv">1000</span></span>
+<span id="cb2-27"><a aria-label="27"></a>started <span class="op">=</span> time.perf_counter()</span>
+<span id="cb2-28"><a aria-label="28"></a></span>
+<span id="cb2-29"><a aria-label="29"></a><span class="cf">for</span> it <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, MAX_ITERS <span class="op">+</span> <span class="dv">1</span>):</span>
+<span id="cb2-30"><a aria-label="30"></a>    xb, yb <span class="op">=</span> get_batch(train_data)</span>
+<span id="cb2-31"><a aria-label="31"></a>    loss, dlogits <span class="op">=</span> cross_entropy(model.forward(xb), yb)</span>
+<span id="cb2-32"><a aria-label="32"></a>    model.backward(dlogits)</span>
 <span id="cb2-33"><a aria-label="33"></a>    opt.step()</span>
 <span id="cb2-34"><a aria-label="34"></a>    <span class="cf">if</span> it <span class="op">==</span> <span class="dv">100</span>:</span>
 <span id="cb2-35"><a aria-label="35"></a>        sec_per_iter <span class="op">=</span> (time.perf_counter() <span class="op">-</span> started) <span class="op">/</span> <span class="dv">100</span></span>
 <span id="cb2-36"><a aria-label="36"></a>        <span class="bu">print</span>(<span class="ss">f"このPCの見込み: 500回 </span><span class="sc">{</span>sec_per_iter <span class="op">*</span> <span class="dv">500</span> <span class="op">/</span> <span class="dv">60</span><span class="sc">:.1f}</span><span class="ss">分 / "</span></span>
 <span id="cb2-37"><a aria-label="37"></a>              <span class="ss">f"1000回 </span><span class="sc">{</span>sec_per_iter <span class="op">*</span> <span class="dv">1000</span> <span class="op">/</span> <span class="dv">60</span><span class="sc">:.1f}</span><span class="ss">分"</span>)</span>
 <span id="cb2-38"><a aria-label="38"></a>    <span class="cf">if</span> it <span class="op">%</span> <span class="dv">250</span> <span class="op">==</span> <span class="dv">0</span>:</span>
-<span id="cb2-39"><a aria-label="39"></a>        <span class="cf">with</span> torch.no_grad():</span>
-<span id="cb2-40"><a aria-label="40"></a>            xv, yv <span class="op">=</span> get_batch(val_data)</span>
-<span id="cb2-41"><a aria-label="41"></a>            vl <span class="op">=</span> F.cross_entropy(model(xv).view(<span class="op">-</span><span class="dv">1</span>, <span class="bu">len</span>(chars)), yv.view(<span class="op">-</span><span class="dv">1</span>))</span>
-<span id="cb2-42"><a aria-label="42"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>it<span class="sc">:5d}</span><span class="ss">回 | train </span><span class="sc">{</span>loss<span class="sc">.</span>item()<span class="sc">:.3f}</span><span class="ss"> | val </span><span class="sc">{</span>vl<span class="sc">.</span>item()<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
-<span id="cb2-43"><a aria-label="43"></a>        torch.save({<span class="st">"cfg"</span>: <span class="bu">dict</span>(n_embd<span class="op">=</span><span class="dv">96</span>, n_head<span class="op">=</span><span class="dv">4</span>, n_layer<span class="op">=</span><span class="dv">2</span>, block_size<span class="op">=</span><span class="dv">64</span>),</span>
-<span id="cb2-44"><a aria-label="44"></a>                    <span class="st">"vocab"</span>: <span class="st">""</span>.join(chars),</span>
-<span id="cb2-45"><a aria-label="45"></a>                    <span class="st">"state_dict"</span>: model.state_dict()}, <span class="ss">f"data/my_ckpt_</span><span class="sc">{</span>it<span class="sc">}</span><span class="ss">.pt"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-39"><a aria-label="39"></a>        xv, yv <span class="op">=</span> get_batch(val_data)</span>
+<span id="cb2-40"><a aria-label="40"></a>        vl <span class="op">=</span> cross_entropy(model.forward(xv), yv)[<span class="dv">0</span>]</span>
+<span id="cb2-41"><a aria-label="41"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>it<span class="sc">:5d}</span><span class="ss">回 | train </span><span class="sc">{</span>loss<span class="sc">:.3f}</span><span class="ss"> | val </span><span class="sc">{</span>vl<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb2-42"><a aria-label="42"></a>        save(<span class="ss">f"data/my_ckpt_</span><span class="sc">{</span>it<span class="sc">}</span><span class="ss">.npz"</span>, model, chars, cfg)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <ul>
-<li>250回ごとに val を表示し、<strong>重みを保存</strong>していく — 早期終了は「あとから底を選ぶ」で実現できる</li>
+<li>250回ごとに val を表示し、<strong>重みを保存する</strong>
+<ul>
+<li>訓練の後で val が最小の重みを選べば、<a href="./gpt-training.html#peek-earlystop" class="peek">早期終了</a>と同じになる</li>
+</ul></li>
 </ul>
 </div>
 </section>
-<section id="分に収める" class="slide level2">
-<h2>15〜30分に収める</h2>
+<section id="訓練時間を1530分にする" class="slide level2">
+<h2>訓練時間を15〜30分にする</h2>
 <div class="slide-body">
 <ul>
-<li>標準は <code>MAX_ITERS = 1000</code>。まず100回の表示で、<strong>自分のPCの所要時間</strong>を確認</li>
-<li>1000回の見込みが30分を超えるなら <code>750</code>、15分未満なら <code>1500</code> まで延長してよい</li>
-<li><strong>500回の重みができれば試運転は完了</strong> — 時間内に終わらなくても、そこから生成と分析へ進める</li>
-<li>速さを競う課題ではない。回数より、train / val を見て重みを選んだ理由が採点対象</li>
+<li>標準は <code>MAX_ITERS = 1000</code>
+<ul>
+<li>100回目の表示で、<strong>自分の PC での所要時間</strong>を確かめる</li>
+</ul></li>
+<li>1000回の見込みが30分を超えるなら <code>750</code>、15分未満なら <code>1500</code> にしてよい</li>
+<li><strong>500回の重みができれば、試しの訓練は完了</strong>（時間内に終わらなくても、生成と分析に進める）</li>
+<li>評価するのは訓練の速さではなく、train / val を見て重みを選んだ理由</li>
 </ul>
 </div>
 </section>
-<section id="何回回すべきか-実測の目安" class="slide level2">
-<h2>何回回すべきか — 実測の目安</h2>
+<section id="訓練回数の目安" class="slide level2">
+<h2>訓練回数の目安</h2>
 <div class="slide-body">
-<p>同じ設定で材料の量だけ変えた実測：</p>
+<p>同じ設定で、データの量だけを変えた実測：</p>
 <table class="caption-top">
 <colgroup>
 <col style="width: 25%">
@@ -516,30 +528,33 @@ rkskmt
 </colgroup>
 <thead>
 <tr class="header">
-<th>材料</th>
+<th>データ</th>
 <th>字数 / 語彙</th>
-<th>val の底</th>
-<th>そのときの様子</th>
+<th>val の損失が最小</th>
+<th>様子</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td>『吾輩は猫である』</td>
 <td>32万 / 3,045</td>
-<td><strong>2,500〜3,500回</strong></td>
+<td><strong>約2,500回</strong></td>
 <td>文体が出る</td>
 </tr>
 <tr class="even">
 <td>『銀河鉄道の夜』</td>
 <td>3.9万 / 1,050</td>
 <td><strong>約1,000回</strong></td>
-<td>それ以降は val が悪化</td>
+<td>それ以降は val が上がる</td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li><span class="hl">小さい材料ほど、早く仕上がり、早く腐る</span>（過学習）— val の数字だけが頼り</li>
-<li>語彙が小さいと1回あたりの計算も軽い。<strong>まず500回</strong>回して、val の動きを見てから延長を決める</li>
+<li><span class="hl">データが小さいほど、早く val の損失が最小になり、早く過学習する</span></li>
+<li>語彙が小さいと1回の計算も軽い
+<ul>
+<li><strong>まず500回</strong>訓練し、val の動きを見てから回数を決める</li>
+</ul></li>
 </ul>
 <div class="callout callout-tip callout-titled callout-style-default">
 <div class="callout-body">
@@ -550,50 +565,51 @@ rkskmt
 <p><strong>ヒント</strong></p>
 </div>
 <div class="callout-content">
-<p>損失の数字はデータが違うと直接比べられない（語彙数が違えば「当てずっぽう」の損失から違う）。 比べてよいのは<strong>同じデータでの train と val</strong> — この2本の開きだけが過学習の証拠。</p>
+<ul>
+<li>データが違うと損失の値は直接比べられない（語彙数が違えば、等確率のときの損失も違う）</li>
+<li>比べてよいのは、<strong>同じデータでの train と val</strong>（この差が過学習を示す）</li>
+</ul>
 </div>
 </div>
 </div>
 </div>
 </section>
-<section id="偽物を提出する" class="slide level2 scrollable">
-<h2>偽物を提出する</h2>
+<section id="生成文を提出する" class="slide level2 scrollable">
+<h2>生成文を提出する</h2>
 <div class="slide-body">
-<div id="5a217778" class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="im">import</span> torch</span>
-<span id="cb3-2"><a aria-label="2"></a><span class="im">import</span> torch.nn.functional <span class="im">as</span> F</span>
-<span id="cb3-3"><a aria-label="3"></a><span class="im">from</span> gpt <span class="im">import</span> GPT</span>
-<span id="cb3-4"><a aria-label="4"></a></span>
-<span id="cb3-5"><a aria-label="5"></a>BEST_ITER <span class="op">=</span> <span class="dv">500</span>   <span class="co"># 自分のログで val が最小だった回へ変更</span></span>
-<span id="cb3-6"><a aria-label="6"></a>blob <span class="op">=</span> torch.load(<span class="ss">f"data/my_ckpt_</span><span class="sc">{</span>BEST_ITER<span class="sc">}</span><span class="ss">.pt"</span>, weights_only<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb3-7"><a aria-label="7"></a>model <span class="op">=</span> GPT(vocab_size<span class="op">=</span><span class="bu">len</span>(blob[<span class="st">"vocab"</span>]), <span class="op">**</span>blob[<span class="st">"cfg"</span>])</span>
-<span id="cb3-8"><a aria-label="8"></a>model.load_state_dict(blob[<span class="st">"state_dict"</span>])</span>
-<span id="cb3-9"><a aria-label="9"></a>model.<span class="bu">eval</span>()</span>
-<span id="cb3-10"><a aria-label="10"></a>chars <span class="op">=</span> blob[<span class="st">"vocab"</span>]</span>
-<span id="cb3-11"><a aria-label="11"></a>stoi <span class="op">=</span> {c: i <span class="cf">for</span> i, c <span class="kw">in</span> <span class="bu">enumerate</span>(chars)}</span>
-<span id="cb3-12"><a aria-label="12"></a></span>
-<span id="cb3-13"><a aria-label="13"></a>torch.manual_seed(<span class="dv">7</span>)</span>
-<span id="cb3-14"><a aria-label="14"></a>idx <span class="op">=</span> torch.tensor([[stoi[c] <span class="cf">for</span> c <span class="kw">in</span> <span class="st">"その夜"</span>]])</span>
-<span id="cb3-15"><a aria-label="15"></a>out <span class="op">=</span> model.generate(idx, <span class="dv">120</span>, temperature<span class="op">=</span><span class="fl">0.8</span>, top_k<span class="op">=</span><span class="dv">40</span>)</span>
-<span id="cb3-16"><a aria-label="16"></a><span class="bu">print</span>(<span class="st">""</span>.join(chars[i] <span class="cf">for</span> i <span class="kw">in</span> out[<span class="dv">0</span>].tolist()))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="31d05c99" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-2"><a aria-label="2"></a><span class="im">from</span> gpt <span class="im">import</span> load</span>
+<span id="cb3-3"><a aria-label="3"></a></span>
+<span id="cb3-4"><a aria-label="4"></a>BEST_ITER <span class="op">=</span> <span class="dv">500</span>   <span class="co"># 自分のログで val が最小だった回に変える</span></span>
+<span id="cb3-5"><a aria-label="5"></a>model, chars, cfg <span class="op">=</span> load(<span class="ss">f"data/my_ckpt_</span><span class="sc">{</span>BEST_ITER<span class="sc">}</span><span class="ss">.npz"</span>)</span>
+<span id="cb3-6"><a aria-label="6"></a>stoi <span class="op">=</span> {c: i <span class="cf">for</span> i, c <span class="kw">in</span> <span class="bu">enumerate</span>(chars)}</span>
+<span id="cb3-7"><a aria-label="7"></a></span>
+<span id="cb3-8"><a aria-label="8"></a>np.random.seed(<span class="dv">7</span>)</span>
+<span id="cb3-9"><a aria-label="9"></a>idx <span class="op">=</span> np.array([[stoi[c] <span class="cf">for</span> c <span class="kw">in</span> <span class="st">"その夜"</span>]])</span>
+<span id="cb3-10"><a aria-label="10"></a>out <span class="op">=</span> model.generate(idx, <span class="dv">120</span>, temperature<span class="op">=</span><span class="fl">0.8</span>, top_k<span class="op">=</span><span class="dv">40</span>)</span>
+<span id="cb3-11"><a aria-label="11"></a><span class="bu">print</span>(<span class="st">""</span>.join(chars[i] <span class="cf">for</span> i <span class="kw">in</span> out[<span class="dv">0</span>]))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>本番提出（文豪テスト大会のエントリーシート）：</p>
-<ol start="0" type="1">
-<li>作家名・使った作品と字数・語彙サイズ</li>
-<li><strong>偽物1本（120字前後）</strong>と、生成に使ったツマミ（temperature / top-k / シード / 書き出し）</li>
-<li>同じ作家の<strong>本物1本</strong>（偽物と長さを揃える）</li>
-<li>train / val 損失の推移（printの写しでよい）と、<strong>どの回の重みを選んだか＋その理由</strong></li>
+<p>提出するもの：</p>
+<ol start="0">
+<li>作家名、使った作品と字数、語彙サイズ</li>
+<li><strong>生成文1つ（120字前後）</strong>と、生成に使った設定（temperature / top-k / シード / 書き出し）</li>
+<li>同じ作家の<strong>原文1つ</strong>（生成文と長さをそろえる）</li>
+<li>train / val の損失の推移（print の出力の写しでよい）と、<strong>どの回の重みを選んだかと、選んだ理由</strong></li>
 </ol>
 </div>
 </section>
-<section id="提出前の身体検査-盗作チェック" class="slide level2">
-<h2>提出前の身体検査 — 盗作チェック</h2>
+<section id="提出前の確認本文との一致" class="slide level2">
+<h2>提出前の確認：本文との一致</h2>
 <div class="slide-body">
 <ul>
-<li>過学習ぎみの重みや低い temperature では、<span class="hl">本文の丸写しに近い文</span>が出ることがある。偽物は文体の<strong>創作</strong>であって暗記の吐き出しではないこと — 大会のフェアプレー</li>
-<li>コーパスとのひと続きの<strong>最長一致</strong>を測ってから提出する</li>
+<li>過学習した重みや低い temperature では、<span class="hl">本文とほぼ同じ文</span>が出ることがある
+<ul>
+<li>提出する生成文は、本文を写したものであってはならない</li>
+</ul></li>
+<li>本文と連続して一致する<strong>最長の部分</strong>を測ってから提出する</li>
 </ul>
-<div id="13fa8199" class="cell">
+<div id="6cdf322d" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a aria-label="1"></a><span class="kw">def</span> longest_match(fake, text):</span>
 <span id="cb4-2"><a aria-label="2"></a>    best <span class="op">=</span> <span class="st">""</span></span>
 <span id="cb4-3"><a aria-label="3"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(fake)):</span>
@@ -603,25 +619,29 @@ rkskmt
 <span id="cb4-7"><a aria-label="7"></a>            j <span class="op">+=</span> <span class="dv">1</span></span>
 <span id="cb4-8"><a aria-label="8"></a>    <span class="cf">return</span> best</span>
 <span id="cb4-9"><a aria-label="9"></a></span>
-<span id="cb4-10"><a aria-label="10"></a>fake <span class="op">=</span> <span class="st">"……"</span>   <span class="co"># 提出する偽物をここに</span></span>
+<span id="cb4-10"><a aria-label="10"></a>fake <span class="op">=</span> <span class="st">"……"</span>   <span class="co"># 提出する生成文をここに</span></span>
 <span id="cb4-11"><a aria-label="11"></a>text <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/mybungo.txt"</span>, encoding<span class="op">=</span><span class="st">"utf-8"</span>).read()</span>
 <span id="cb4-12"><a aria-label="12"></a>m <span class="op">=</span> longest_match(fake, text)</span>
 <span id="cb4-13"><a aria-label="13"></a><span class="bu">print</span>(<span class="bu">len</span>(m), <span class="st">"字:"</span>, m)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <ul>
-<li>参考値：文豪テストの機械文 B・D は最長一致 <strong>8字・9字</strong>（決まり文句レベル）</li>
-<li>逆に<strong>本物の文</strong>を入れれば全文一致するはず — 検査コード自体の動作確認になる</li>
-<li>文が丸ごと一致したら：val の底より<strong>手前</strong>の重みを選び直すか、temperature を少し上げる</li>
+<li>参考値：冒頭の生成文 B・D の最長一致は <strong>7字・9字</strong>（よく使われる言い回しの長さ）</li>
+<li><strong>原文</strong>を入れると全文が一致する（このコードの動作の確認になる）</li>
+<li>文がまるごと一致したら、val が最小になる<strong>前</strong>の重みを選び直すか、temperature を少し上げる</li>
 </ul>
 </div>
 </section>
-<section id="大会のルール" class="slide level2">
-<h2>大会のルール</h2>
+<section id="見分けの投票の手順" class="slide level2">
+<h2>見分けの投票の手順</h2>
 <div class="slide-body">
 <ul>
-<li>出題者以外は「本物・偽物」を投票 → 騙した票数がスコア</li>
-<li>発表者は最後に<strong>ツマミと訓練の記録</strong>を開示（再現できない魔法は禁止）</li>
-<li>審査観点はふたつ：<span class="hl">どれだけ騙せたか</span>と、<span class="hl">なぜ騙せたかを説明できるか</span></li>
+<li>発表者以外は、原文と生成文のどちらが生成文かを投票する</li>
+<li>発表者は最後に、<strong>生成の設定と訓練の記録</strong>を見せる（再現できない結果は認めない）</li>
+<li>評価する点は2つ
+<ul>
+<li><span class="hl">生成文を原文と判断した人の数</span></li>
+<li><span class="hl">原文と判断された理由、または生成文と見抜かれた理由を説明できるか</span></li>
+</ul></li>
 </ul>
 <div class="callout callout-note callout-titled callout-style-default">
 <div class="callout-body">
@@ -632,30 +652,32 @@ rkskmt
 <p><strong>ノート</strong></p>
 </div>
 <div class="callout-content">
-<p>騙せなかった偽物にも価値がある — <strong>どこでバレたか</strong>（文法？語彙？リズム？）を言語化できれば、 それはモデルの弱点分析であり、立派な技術報告になる。</p>
+<ul>
+<li>見抜かれた生成文でも、<strong>どこで見抜かれたか</strong>（文法、語彙、リズム）を説明できれば、モデルの弱点の分析になる</li>
+</ul>
 </div>
 </div>
 </div>
 </div>
 </section>
-<section id="大会の進行" class="slide level2 scrollable">
-<h2>大会の進行</h2>
+<section id="投票の進め方" class="slide level2 scrollable">
+<h2>投票の進め方</h2>
 <div class="slide-body">
-<p>1組あたり3分弱で進める</p>
-<ol start="0" type="1">
-<li>出題：<strong>本物と偽物を並べて</strong>提示（どちらが偽物かは伏せる。並び順はコイントスで）</li>
-<li>全員30秒の黙読 → 「偽物はどっち？」で一斉に挙手</li>
-<li>開票 → 出題者が正解と<strong>ツマミ・訓練の記録</strong>を開示（1分）</li>
-<li>記録係が「騙した人数」をスコア表に記入</li>
+<p>1組あたり3分程度で進める</p>
+<ol start="0">
+<li>発表者が<strong>原文と生成文を並べて</strong>見せる（どちらが生成文かは伏せる。並び順はコインで決める）</li>
+<li>全員が30秒で読み、どちらが生成文かを挙手で答える</li>
+<li>発表者が正解と、<strong>生成の設定・訓練の記録</strong>を見せる（1分）</li>
+<li>記録係が、生成文を原文と判断した人数を表に書く</li>
 </ol>
 <ul>
-<li>全組が終わったら表彰は2部門：<span class="hl">最多得票の偽物</span>と、<span class="hl">最も鮮やかにバレた偽物</span>（バレた理由の解剖が見事だったもの）</li>
-<li>時間が余ったら：優勝作をみんなで解剖 — どの一節が「らしさ」を出したのか</li>
+<li>全組が終わったら、多くの票を得た生成文と、見抜かれた理由の分析がよかった生成文を紹介する</li>
+<li>時間が余ったら、多くの票を得た生成文のどの部分が原文らしく見えたかを話し合う</li>
 </ul>
 </div>
 </section>
-<section id="講義全体のまとめ-部品総覧" class="slide level2">
-<h2>講義全体のまとめ — 部品総覧</h2>
+<section id="講義全体のまとめ" class="slide level2">
+<h2>講義全体のまとめ</h2>
 <div class="slide-body">
 <table class="caption-top">
 <colgroup>
@@ -665,109 +687,101 @@ rkskmt
 </colgroup>
 <thead>
 <tr class="header">
-<th>部品</th>
-<th>正体</th>
-<th>作った回</th>
+<th>学んだこと</th>
+<th>内容</th>
+<th>回</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td>トークン化・語彙</td>
 <td>文字に番号を振る</td>
-<td>文字を数にする</td>
+<td>トークン化</td>
 </tr>
 <tr class="even">
-<td>確率で次を選ぶ</td>
-<td>数える→サイコロ</td>
-<td>数えるだけの言語モデル</td>
+<td>確率で次の文字を選ぶ</td>
+<td>回数を数えて確率にし、抽選する</td>
+<td>バイグラム</td>
 </tr>
 <tr class="odd">
-<td>交差エントロピー学習</td>
-<td>数えの一般化</td>
-<td>学習で当てる</td>
+<td>交差エントロピーによる学習</td>
+<td>数えた表を勾配降下法で求める</td>
+<td>ニューラル・バイグラム</td>
 </tr>
 <tr class="even">
 <td><code>nn.Embedding</code></td>
-<td>表引き＝ことばの地図</td>
-<td>ことばの地図</td>
+<td>表引き</td>
+<td>埋め込み</td>
 </tr>
 <tr class="odd">
-<td>過学習との再会</td>
-<td>窓を広げすぎた罰</td>
-<td>窓を広げる</td>
+<td>過学習</td>
+<td>窓を広げすぎると val が悪化する</td>
+<td>MLP 言語モデル</td>
 </tr>
 <tr class="even">
-<td>Attention</td>
-<td>内積→softmax→重み付き平均</td>
-<td>注目という発想 / Q・K・V</td>
+<td>attention</td>
+<td>内積 → softmax → 重み付き平均</td>
+<td>Attention / Self-Attention</td>
 </tr>
 <tr class="odd">
 <td>位置埋め込み・因果マスク</td>
-<td>順序を教え、未来を封じる</td>
-<td>順序とカンニング</td>
+<td>位置を区別し、未来の文字を見えなくする</td>
+<td>位置埋め込みと因果マスク</td>
 </tr>
 <tr class="even">
-<td>マルチヘッド・FFN</td>
-<td>視線の複線化＋考える場所</td>
-<td>束ねて、考える</td>
+<td>multi-head attention・FFN</td>
+<td>ヘッドを並べる、位置ごとに変換する</td>
+<td>Multi-Head Attention と FFN</td>
 </tr>
 <tr class="odd">
-<td>残差・LayerNorm</td>
-<td>勾配の迂回路＋入力揃え</td>
-<td>深く積む</td>
+<td>残差接続・LayerNorm</td>
+<td>勾配を入力側まで届ける、大きさをそろえる</td>
+<td>Transformer ブロック</td>
 </tr>
 <tr class="even">
 <td>訓練と早期終了</td>
-<td>val の底で止める</td>
-<td>小さなGPTを訓練する</td>
+<td>val の損失が最小の重みを使う</td>
+<td>GPT の訓練</td>
 </tr>
 <tr class="odd">
 <td>temperature・top-k</td>
-<td>生成のツマミ</td>
-<td>生成を操る</td>
+<td>生成の設定</td>
+<td>サンプリング</td>
 </tr>
 </tbody>
 </table>
-<div title="約束の回収">
-<div class="callout callout-note callout-titled callout-style-default">
-<div class="callout-body">
-<div class="callout-title">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<p><strong>約束の回収</strong></p>
-</div>
-<div class="callout-content">
-<p><strong>ブラックボックス、ゼロ。</strong> 文豪テストの偽物は、この表の部品だけで書かれた。</p>
-</div>
-</div>
-</div>
-</div>
+<ul>
+<li>冒頭の生成文 B・D を生成したモデルは、この表の内容だけでできている</li>
+</ul>
 <div class="small">
-<p><strong>完成した設計図</strong>　作家の本文 → トークン化 → GPT訓練 → val最良の重み → <span class="hl">文体をまねた生成文</span></p>
+<p><strong>ここまでのモデル</strong>　作家の本文 → トークン化 → GPT の訓練 → val が最小の重み → <span class="hl">文体をまねた生成文</span></p>
 </div>
 </div>
 </section>
-<section id="この先の世界" class="slide level2">
-<h2>この先の世界</h2>
+<section id="この先" class="slide level2">
+<h2>この先</h2>
 <div class="slide-body">
 <ul>
-<li><strong>語彙を賢くしたら？</strong> — 文字をやめてサブワードへ：<strong>BPE</strong>（回数外の参考資料で自作できる）</li>
-<li><strong>もっと大きくしたら？</strong> — 同じ設計図のまま21万倍が ChatGPT の土台（前回）。スケールの先は現在進行形の研究</li>
-<li><strong>文章以外は？</strong> — 画像も音声も「トークン列にして次を当てる」の親戚が動いている。開け方は知ってのとおり：<strong>forward は何か・損失は何か・勾配はどう流れるか</strong></li>
+<li><strong>語彙を変える</strong>：文字ではなくサブワードを使う（<strong>BPE</strong>。参考資料で実装できる）</li>
+<li><strong>大きくする</strong>：同じ構成のまま<a href="./to-chatgpt.html#peek-scale" class="peek">約21万倍</a>にしたものが、ChatGPT の土台</li>
+<li><strong>文章以外</strong>：画像や音声も、トークン列にして次を予測するモデルがある
+<ul>
+<li>仕組みを調べるときに見るところは、この講義と同じ：<strong>forward は何か・損失は何か・勾配はどう流れるか</strong></li>
+</ul></li>
 </ul>
-<div title="持ち帰り">
 <div class="callout callout-note callout-titled callout-style-default">
 <div class="callout-body">
 <div class="callout-title">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
-<p><strong>持ち帰り</strong></p>
+<p><strong>ノート</strong></p>
 </div>
 <div class="callout-content">
-<p>家族か友人に文豪テストを出題してみること。騙せたら、その偽物は君の部品が書いた文章だ。 騙せなくても、<strong>なぜバレたかを説明できる</strong> — それがこの講義の到達点。</p>
-</div>
+<ul>
+<li>家族や友人に、原文と生成文の見分けを出題してみる</li>
+<li>見抜かれても、<strong>なぜ見抜かれたかを説明できる</strong>ことが、この講義で身につけたこと</li>
+</ul>
 </div>
 </div>
 </div>

@@ -1,8 +1,8 @@
 {
- "iters": 10000,
+ "iters": 4500,
  "params": 817125,
- "total_sec": 2958.4,
- "threads": 1,
+ "total_sec": 1112.3,
+ "blas_threads": 1,
  "batch": 32,
  "lr": 0.001,
  "n_embd": 96,

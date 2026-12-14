@@ -271,6 +271,25 @@
      without it the chip stays at the left edge of the column. */
   margin-inline: auto;
 }
+/* A centered chip also centers its lines. A chip whose text wraps grows to
+   the full available width (fit-content never shrinks back to the wrapped
+   lines), so it is often wider than a figure above it; left-aligned lines
+   then sit off-center under the figure. auto-phrase (Chromium, for
+   lang="ja") keeps a Japanese phrase on one line instead of breaking it
+   mid-word. Not text-wrap: balance: it breaks wherever is nearest the
+   middle, which in a two-sentence Japanese note is usually between a
+   particle and its noun (「box の｜中。」) rather than at the 「。」.
+   A list inside keeps left alignment and ordinary breaking: its markers
+   need a common left edge. */
+.reveal .caption-note:not(.left) {
+  text-align: center;
+  word-break: auto-phrase;
+}
+.reveal .caption-note:not(.left) ul,
+.reveal .caption-note:not(.left) ol {
+  text-align: left;
+  word-break: normal;
+}
 .reveal .caption-note p {
   margin: 0 !important;
 }
@@ -1921,3 +1940,15 @@ a.lightbox[href]::after {
   #scroll-hint{animation:scroll-hint-still 2.2s ease forwards}
 }
 @keyframes scroll-hint-still{0%{opacity:0}15%{opacity:1}80%{opacity:1}100%{opacity:0}}
+
+/* Double-struck letters for \mathbb{} (double-struck.js registers the font
+   with MathJax as class MJXc-csk-ds-R). The @font-face lives here, not in
+   the script: a Quarto website copies a file into its output only when a
+   page or a stylesheet names it, and the src of the @font-face below is
+   what names the font. (Quarto also reads the url references inside CSS
+   comments, so a comment here must not write an empty one.) A browser
+   downloads the font only when a page draws one of its letters.
+   font-display: block hides a letter until the font is there; the
+   fallback would draw a plain w, which reads as a scalar. */
+@font-face{font-family:"CSK DoubleStruck";src:url("double-struck.woff2") format("woff2");font-display:block}
+.MJXc-csk-ds-R{font-family:"CSK DoubleStruck"}
