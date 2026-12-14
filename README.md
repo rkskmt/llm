@@ -54,6 +54,7 @@ quarto publish gh-pages --id gh-pages --no-render  # 今ある _site/ を GitHub
 
 - `data/chimei.csv` — 全国の市区町村名の「よみがな」。出典：地方公共団体情報システム機構の全国地方公共団体コード。再生成は `tools/fetch_chimei.py`
 - `data/neko.txt` — 夏目漱石『吾輩は猫である』本文（青空文庫、ルビ・注記除去済み）。再生成は `tools/fetch_neko.py`
+- `data/followers.csv` — X（旧 Twitter）のフォロワー数ごとのアカウント数（`scaling-appendix.qmd` でべき乗則の図に使う）。出典：[SNAP Higgs Twitter Dataset](https://snap.stanford.edu/data/higgs-twitter.html)（De Domenico ほか、2013）のフォロー関係を集計。再生成は `tools/fetch_followers.py`
 - `data/runs/` — 参照実装（`tools/refimpl/`）の学習ログ・生成サンプル。スライドはここを読む
 
 ## 参照実装

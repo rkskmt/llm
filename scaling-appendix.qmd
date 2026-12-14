@@ -243,6 +243,43 @@ $N$ が10倍になるごとに、$L - L_\infty$ は同じ割合（$10^{-\alpha}$
 :::
 
 
+## べき乗則が現れる場所
+
+- べき乗則は、**順位と量**の関係によく現れる（順位 $r$ 番目の量 $\propto r^{-\alpha}$）
+  - SNS のフォロワー数、本の売上、都市の人口など
+
+::: {.fig width="80%"}
+```{python}
+#| echo: false
+# data/followers.csv: how many accounts have each follower count (tools/fetch_followers.py)
+table = pd.read_csv("data/followers.csv")
+counts = np.repeat(table["followers"].to_numpy(), table["accounts"].to_numpy())
+counts = np.sort(counts)[::-1]          # one value per account, most-followed first
+rank = np.arange(1, len(counts) + 1)
+
+mid = (rank >= 10) & (rank <= 10_000)
+slope, icpt = np.polyfit(np.log10(rank[mid]), np.log10(counts[mid]), 1)
+
+fig, ax = plt.subplots(figsize=(7.2, 2.6))
+ax.loglog(rank, counts, color="#5dade2", lw=2.5)
+r = np.array([10, 10_000])
+ax.loglog(r, 10**icpt * r**slope, "--", color="#e74c3c", lw=1.5,
+          label=f"順位10〜1万に当てはめた直線（傾き {slope:.2f}）".replace("-", "−"))
+ax.grid(True, alpha=0.3)
+ax.set_xlabel("フォロワー数の順位（対数目盛）")
+ax.set_ylabel("フォロワー数（対数目盛）")
+ax.legend(fontsize=9, loc="lower left")
+plt.tight_layout()
+plt.show()
+```
+:::
+
+::: {.caption-note}
+- データ：[SNAP Higgs Twitter Dataset](https://snap.stanford.edu/data/higgs-twitter.html)（De Domenicoほか、2013）
+- ヒッグス粒子発見（2012年7月）について投稿した X（旧 Twitter）アカウントどうしのフォローだけを数えた
+:::
+
+
 ## この5点の実験とスケーリング則
 
 - 固定したもの：データ量 $D$ と訓練回数
