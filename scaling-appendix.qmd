@@ -197,6 +197,52 @@ $$L(N) \approx L_{\infty} + A N^{-\alpha}\qquad (\alpha > 0)$$
 - 原論文：[Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361)（Kaplanほか、2020）
 
 
+## べき乗則の形
+
+```{python}
+#| echo: false
+import numpy as np
+
+# shape of L(N) = L_inf + A * N**(-alpha); example constants, not a measurement
+L_inf, A, alpha = 1.5, 2.5, 0.5
+
+fig, axes = plt.subplots(1, 2, figsize=(9.6, 2.8))
+
+N = np.linspace(1, 100, 300)
+dots = np.array([1, 10, 100])
+ax = axes[0]
+ax.plot(N, L_inf + A * N**-alpha, color="#5dade2", lw=2.5)
+ax.plot(dots, L_inf + A * dots**-alpha, "o", color="#e74c3c", ms=6)
+ax.axhline(L_inf, color="gray", ls="--", lw=1.2)
+ax.annotate("$L_\\infty$", (100, L_inf), xytext=(0, -4), textcoords="offset points",
+            ha="right", va="top", color="gray")
+ax.set_ylim(0, 4.3)
+ax.set_title("普通の目盛：下がり幅がしだいに小さくなる", fontsize=11)
+ax.set_xlabel("モデル規模 $N$")
+ax.set_ylabel("loss $L$")
+
+N = np.logspace(0, 3, 100)
+dots = np.array([1, 10, 100, 1000])
+ax2 = axes[1]
+ax2.loglog(N, A * N**-alpha, color="#5dade2", lw=2.5)
+ax2.plot(dots, A * dots**-alpha, "o", color="#e74c3c", ms=6)
+ax2.grid(True, alpha=0.3)
+ax2.set_title("両対数目盛：$L - L_\\infty$ は傾き $-\\alpha$ の直線", fontsize=11)
+ax2.set_xlabel("モデル規模 $N$（対数目盛）")
+ax2.set_ylabel("$L - L_\\infty$（対数目盛）")
+plt.tight_layout()
+plt.show()
+```
+
+::: {.caption-note}
+形を見るための例：$L_\infty = 1.5$、$A = 2.5$、$\alpha = 0.5$（赤い点は $N = 1, 10, 100, 1000$）
+:::
+
+::: {.takeaway}
+$N$ が10倍になるごとに、$L - L_\infty$ は同じ割合（$10^{-\alpha}$ 倍）で小さくなる
+:::
+
+
 ## この5点の実験とスケーリング則
 
 - 固定したもの：データ量 $D$ と訓練回数
