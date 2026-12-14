@@ -196,7 +196,6 @@ plt.show()
 ```
 
 - 行ごとに、その文字がどの文字を何割見ているかが読める
-- この先、訓練済みモデルの attention weight もこの絵で見る
 
 
 ## 訓練済みモデルの attention weight {.badge-practice}
@@ -209,8 +208,8 @@ plt.show()
 1. head 1 がどの文字を重く見るかを、一言で書く
 2. 左の head 0・head 3 のサムネイルをクリックし、head 1 との違いを一言で書く（q・k・v のヒートマップも訓練済みモデルの値）
 
-::: {.callout-important title="質問"}
-attention weight の**右上半分がすべて0**になっている。この回の式 $\mathrm{softmax}(QK^\top/\sqrt{d})\,V$ では、こうはならない。なぜか？
+::: {.callout-note}
+attention weight の**右上半分がすべて0**なのは、このモデルに未来の文字を見えなくする[因果マスク](position-mask.qmd#peek-causal-mask){.peek}が入っているため（この回の式にはまだない）
 :::
 
 [エクスプローラを別タブで開く](explorer/index.html#view=attn&layer=0&head=1){target="_blank"}

@@ -50,7 +50,7 @@ print(a @ b)            # 行列×ベクトルも @
 ```
 
 - ここまでは NumPy と==書き方が違うだけ==
-- NumPy にない機能：自動微分（次のスライド）
+- NumPy にない機能：自動微分
 
 
 ## 自動微分（[Autograd]{.en}） {#peek-autograd}
