@@ -241,8 +241,8 @@
     "objectID": "bigram-neural.html#peek-neural-bigram",
     "href": "bigram-neural.html#peek-neural-bigram",
     "title": "ニューラル・バイグラム",
-    "section": "学習ループを回す",
-    "text": "学習ループを回す\n\n\nimport pandas as pd\n\nnames = pd.read_csv(\"data/chimei.csv\")[\"yomi\"].tolist()\nchars = [\"・\"] + sorted(set(\"\".join(names)))\nstoi = {c: i for i, c in enumerate(chars)}\n\nxs, ys = [], []\nfor name in names:\n    seq = \"・\" + name + \"・\"\n    for a, b in zip(seq, seq[1:]):\n        xs.append(stoi[a])\n        ys.append(stoi[b])\nX = np.eye(75)[xs]                         # one-hot\ny = np.array(ys)\n\nW = np.zeros((75, 75))\ndW = np.zeros_like(W)\nopt = AdamW([(W, dW)], lr=0.5)\nfor it in range(1, 101):\n    loss, dlogits = cross_entropy(X @ W, y)    # ① 損失とスコアへの勾配\n    dW[...] = X.T @ dlogits                    # ② W の勾配\n    opt.step()                                 # ③ パラメータを更新\n    if it in (1, 10, 50, 100):\n        print(f\"更新 {it:3d}回 | Loss: {loss:.4f}\")\n\n\n\n更新   1回 | Loss: 4.3175\n更新  10回 | Loss: 2.4495\n更新  50回 | Loss: 2.3457\n更新 100回 | Loss: 2.3460\n\n\n\n1回目の損失は計算どおり 4.3175 で、そこから下がっていく"
+    "section": "学習ループを実行する",
+    "text": "学習ループを実行する\n\n\nimport pandas as pd\n\nnames = pd.read_csv(\"data/chimei.csv\")[\"yomi\"].tolist()\nchars = [\"・\"] + sorted(set(\"\".join(names)))\nstoi = {c: i for i, c in enumerate(chars)}\n\nxs, ys = [], []\nfor name in names:\n    seq = \"・\" + name + \"・\"\n    for a, b in zip(seq, seq[1:]):\n        xs.append(stoi[a])\n        ys.append(stoi[b])\nX = np.eye(75)[xs]                         # one-hot\ny = np.array(ys)\n\nW = np.zeros((75, 75))\ndW = np.zeros_like(W)\nopt = AdamW([(W, dW)], lr=0.5)\nfor it in range(1, 101):\n    loss, dlogits = cross_entropy(X @ W, y)    # ① 損失とスコアへの勾配\n    dW[...] = X.T @ dlogits                    # ② W の勾配\n    opt.step()                                 # ③ パラメータを更新\n    if it in (1, 10, 50, 100):\n        print(f\"更新 {it:3d}回 | Loss: {loss:.4f}\")\n\n\n\n更新   1回 | Loss: 4.3175\n更新  10回 | Loss: 2.4495\n更新  50回 | Loss: 2.3457\n更新 100回 | Loss: 2.3460\n\n\n\n1回目の損失は計算どおり 4.3175 で、そこから下がっていく"
   },
   {
     "objectID": "bigram-neural.html#tweak-学習の挙動を観察する",
