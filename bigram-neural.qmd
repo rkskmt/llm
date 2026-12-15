@@ -302,7 +302,7 @@ class AdamW:
 - `m`：勾配の移動平均（更新の向き）、`v`：勾配の2乗の移動平均（更新の大きさをそろえる）
 
 
-## 学習ループを回す {#peek-neural-bigram}
+## 学習ループを実行する {#peek-neural-bigram}
 
 ```{python}
 #| echo: true
