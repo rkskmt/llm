@@ -257,6 +257,7 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
+  <script src="attention-ui.js" defer=""></script>
   <meta name="qmd-web-source" content="15d9683b6181fea18b5ebca52479775a8c778145">
 </head>
 <body class="quarto-light">
@@ -419,7 +420,7 @@ rkskmt
 <ul>
 <li>青空文庫のテキストは Shift_JIS で、ルビ《…》や注記［＃…］を含むので、取り除いてから使う</li>
 </ul>
-<div id="b9b8aec7" class="cell">
+<div id="d5f09121" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> re</span>
 <span id="cb1-2"><a aria-label="2"></a></span>
 <span id="cb1-3"><a aria-label="3"></a>raw <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/ginga_tetsudo.txt"</span>, encoding<span class="op">=</span><span class="st">"cp932"</span>).read()   <span class="co"># ダウンロードしたテキスト</span></span>
@@ -449,7 +450,7 @@ rkskmt
 <li><a href="./gpt-training.html#peek-gpt-train" class="peek">GPT の訓練</a>のコードで、読み込むファイル名だけを変える</li>
 <li><a href="tools/refimpl/gpt.py">gpt.py</a> を自分のスクリプトと同じフォルダに置く</li>
 </ul>
-<div id="19c7d692" class="cell">
+<div id="8fd7c6e0" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a aria-label="1"></a><span class="im">import</span> os</span>
 <span id="cb2-2"><a aria-label="2"></a>os.environ[<span class="st">"OPENBLAS_NUM_THREADS"</span>] <span class="op">=</span> <span class="st">"1"</span>   <span class="co"># numpy を読み込む前に書く：行列積を1スレッドで計算する</span></span>
 <span id="cb2-3"><a aria-label="3"></a><span class="im">import</span> time</span>
@@ -577,7 +578,7 @@ rkskmt
 <section id="生成文を提出する" class="slide level2 scrollable">
 <h2>生成文を提出する</h2>
 <div class="slide-body">
-<div id="31d05c99" class="cell">
+<div id="604e09ab" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb3-2"><a aria-label="2"></a><span class="im">from</span> gpt <span class="im">import</span> load</span>
 <span id="cb3-3"><a aria-label="3"></a></span>
@@ -609,7 +610,7 @@ rkskmt
 </ul></li>
 <li>本文と連続して一致する<strong>最長の部分</strong>を測ってから提出する</li>
 </ul>
-<div id="6cdf322d" class="cell">
+<div id="82b5f78f" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a aria-label="1"></a><span class="kw">def</span> longest_match(fake, text):</span>
 <span id="cb4-2"><a aria-label="2"></a>    best <span class="op">=</span> <span class="st">""</span></span>
 <span id="cb4-3"><a aria-label="3"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(fake)):</span>

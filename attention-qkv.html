@@ -260,7 +260,8 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="1f4530a291390e0f648b0321fc27805ae93712fe">
+  <script src="attention-ui.js" defer=""></script>
+  <meta name="qmd-web-source" content="ea3bea3d8d33c20ddd2a929c6822c6c83606e441">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -311,7 +312,7 @@ rkskmt
 <ul>
 <li>変換せずに、==埋め込み <span class="math inline">\(x\)</span> どうしの内積==を関連度にする方法：スコア <span class="math inline">\(= XX^\top\)</span></li>
 </ul>
-<div id="b44e0966" class="cell" data-execution_count="1">
+<div id="ddc2eb2e" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a aria-label="2"></a></span>
 <span id="cb1-3"><a aria-label="3"></a>X <span class="op">=</span> np.array([[<span class="fl">1.0</span>, <span class="fl">0.0</span>], [<span class="fl">0.0</span>, <span class="fl">1.0</span>], [<span class="fl">1.0</span>, <span class="fl">1.0</span>]])   <span class="co"># 3文字ぶんの埋め込み</span></span>
@@ -406,7 +407,7 @@ rkskmt
 <li>行列積は<span class="hl">多数の内積をまとめて計算する</span></li>
 </ul></li>
 </ul>
-<div id="2379fd30" class="cell" data-execution_count="2">
+<div id="9d2f3431" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb3-2"><a aria-label="2"></a></span>
 <span id="cb3-3"><a aria-label="3"></a>X <span class="op">=</span> np.array([[<span class="fl">1.0</span>, <span class="fl">0.0</span>],     <span class="co"># 3文字ぶんの埋め込み（小さな例）</span></span>
@@ -449,7 +450,7 @@ rkskmt
 </div>
 </div>
 </div>
-<div id="ec49b948" class="cell" data-execution_count="3">
+<div id="6e26ab66" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb5-2"><a aria-label="2"></a></span>
 <span id="cb5-3"><a aria-label="3"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
@@ -468,7 +469,7 @@ d= 64: 内積の典型的な大きさ = 7.92</code></pre>
 <li>足し合わせる項が <span class="math inline">\(d\)</span> 個あるので、大きさは <span class="math inline">\(\sqrt{d}\)</span> に比例する（2→64 で約5.7倍）</li>
 <li>スコアが大きすぎると softmax の重みが<strong>一極集中</strong>して、ほぼ1文字しか混ざらなくなる</li>
 </ul>
-<div id="102adca5" class="cell" data-execution_count="4">
+<div id="5607906f" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a aria-label="1"></a>s <span class="op">=</span> np.array([<span class="fl">8.0</span>, <span class="fl">0.0</span>, <span class="op">-</span><span class="fl">8.0</span>])            <span class="co"># d=64 程度の大きさのスコア</span></span>
 <span id="cb7-2"><a aria-label="2"></a>e <span class="op">=</span> np.exp(s)<span class="op">;</span> <span class="bu">print</span>(<span class="st">"そのまま:"</span>, (e <span class="op">/</span> e.<span class="bu">sum</span>()).<span class="bu">round</span>(<span class="dv">4</span>))</span>
 <span id="cb7-3"><a aria-label="3"></a>e <span class="op">=</span> np.exp(s <span class="op">/</span> <span class="dv">8</span>)<span class="op">;</span> <span class="bu">print</span>(<span class="st">"÷√64  :"</span>, (e <span class="op">/</span> e.<span class="bu">sum</span>()).<span class="bu">round</span>(<span class="dv">4</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
@@ -526,7 +527,7 @@ d= 64: 内積の典型的な大きさ = 7.92</code></pre>
 <section id="peek-qkv-full" class="slide level2">
 <h2>全体を通して計算する</h2>
 <div class="slide-body">
-<div id="c1a24d25" class="cell" data-execution_count="5">
+<div id="298e829a" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb9-2"><a aria-label="2"></a></span>
 <span id="cb9-3"><a aria-label="3"></a><span class="kw">def</span> softmax(s):</span>
@@ -562,7 +563,7 @@ d= 64: 内積の典型的な大きさ = 7.92</code></pre>
 <section id="attention-weight-のヒートマップ" class="slide level2">
 <h2>Attention weight のヒートマップ</h2>
 <div class="slide-body">
-<div id="02fb3fff" class="cell" data-execution_count="6">
+<div id="b783f59e" class="cell" data-execution_count="6">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -613,7 +614,7 @@ d= 64: 内積の典型的な大きさ = 7.92</code></pre>
 <li><code>backward</code>：出力への勾配から、入力 <code>x</code> への勾配を求める</li>
 </ul></li>
 </ul>
-<div id="e0ee1569" class="cell" data-execution_count="7">
+<div id="5b28c4f5" class="cell" data-execution_count="7">
 <details class="code-fold">
 <summary>これまでのコード（softmax・Linear）</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
@@ -646,7 +647,7 @@ d= 64: 内積の典型的な大きさ = 7.92</code></pre>
 <span id="cb11-28"><a aria-label="28"></a>        <span class="cf">return</span> dy <span class="op">@</span> <span class="va">self</span>.W.T</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="b99c3cde" class="cell" data-execution_count="8">
+<div id="ab0b6336" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a aria-label="1"></a><span class="kw">class</span> SelfAttention:</span>
 <span id="cb12-2"><a aria-label="2"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, n_embd, head_size):</span>
 <span id="cb12-3"><a aria-label="3"></a>        <span class="va">self</span>.query <span class="op">=</span> Linear(n_embd, head_size, bias<span class="op">=</span><span class="va">False</span>)   <span class="co"># Wq</span></span>
@@ -730,7 +731,7 @@ d= 64: 内積の典型的な大きさ = 7.92</code></pre>
 <li>損失を「出力 × <code>g</code> の合計」とし、<code>x</code> の各要素を少し動かして損失の変化から勾配を求める</li>
 <li><code>backward</code> が返した勾配と比べる</li>
 </ul>
-<div id="dd0eda10" class="cell" data-execution_count="9">
+<div id="2b92ab18" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a aria-label="1"></a>np.random.seed(<span class="dv">1</span>)</span>
 <span id="cb14-2"><a aria-label="2"></a>x <span class="op">=</span> np.random.randn(<span class="dv">5</span>, <span class="dv">8</span>)</span>
 <span id="cb14-3"><a aria-label="3"></a>g <span class="op">=</span> np.random.randn(<span class="dv">5</span>, <span class="dv">4</span>)                  <span class="co"># 出力への勾配（損失 = (出力 * g) の合計）</span></span>
@@ -860,7 +861,7 @@ d= 64: 内積の典型的な大きさ = 7.92</code></pre>
 <section id="解答例" class="slide level2">
 <h2>解答例</h2>
 <div class="slide-body">
-<div id="bb595b60" class="cell" data-execution_count="10">
+<div id="575850e4" class="cell" data-execution_count="10">
 <details class="code-fold">
 <summary>解答例を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>

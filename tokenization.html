@@ -260,7 +260,8 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="7ce32480905dde4143ee0e905aa0fc6f1de83cd6">
+  <script src="attention-ui.js" defer=""></script>
+  <meta name="qmd-web-source" content="89001148d311d49e91792a6cff15cb4777eca4c1">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -369,7 +370,7 @@ rkskmt
 <li>しばらく使うデータは、<strong>全国1,747市区町村のよみがな</strong></li>
 <li><a href="data/chimei.csv">chimei.csv</a> をダウンロードして、作業フォルダの <code>data/</code> に置く</li>
 </ul>
-<div id="4c256802" class="cell" data-execution_count="1">
+<div id="3b065000" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
 <span id="cb1-2"><a aria-label="2"></a></span>
 <span id="cb1-3"><a aria-label="3"></a>names <span class="op">=</span> pd.read_csv(<span class="st">"data/chimei.csv"</span>)[<span class="st">"yomi"</span>].tolist()</span>
@@ -416,7 +417,7 @@ rkskmt
 <ul>
 <li><strong>語彙</strong>（<span class="en">vocabulary</span>）：データに出てくる文字を全部集めた集合</li>
 </ul>
-<div id="4d356415" class="cell" data-execution_count="2">
+<div id="c98842b0" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
 <span id="cb3-2"><a aria-label="2"></a></span>
 <span id="cb3-3"><a aria-label="3"></a>names <span class="op">=</span> pd.read_csv(<span class="st">"data/chimei.csv"</span>)[<span class="st">"yomi"</span>].tolist()</span>
@@ -440,7 +441,7 @@ rkskmt
 <ul>
 <li>文字→番号の辞書と、番号→文字のリストを作る（変換は両方向）</li>
 </ul>
-<div id="de0a49e3" class="cell" data-execution_count="3">
+<div id="79a9e148" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a aria-label="1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
 <span id="cb5-2"><a aria-label="2"></a></span>
 <span id="cb5-3"><a aria-label="3"></a>names <span class="op">=</span> pd.read_csv(<span class="st">"data/chimei.csv"</span>)[<span class="st">"yomi"</span>].tolist()</span>
@@ -463,7 +464,7 @@ rkskmt
 <section id="encode-と-decode" class="slide level2">
 <h2>encode と decode</h2>
 <div class="slide-body">
-<div id="53742017" class="cell" data-execution_count="4">
+<div id="ebab9e14" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a aria-label="1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
 <span id="cb7-2"><a aria-label="2"></a></span>
 <span id="cb7-3"><a aria-label="3"></a>names <span class="op">=</span> pd.read_csv(<span class="st">"data/chimei.csv"</span>)[<span class="st">"yomi"</span>].tolist()</span>
@@ -514,7 +515,7 @@ rkskmt
 <li>番号列を <code>decode</code> し、<code>==</code> で元の名前と比較した結果を表示</li>
 <li>「とうきょう」のように<strong>データにない並び</strong>でも同じことを実行</li>
 </ol>
-<div id="59d33b3b" class="cell" data-execution_count="5">
+<div id="297aa816" class="cell" data-execution_count="5">
 <details class="code-fold">
 <summary>解答例を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a aria-label="1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
@@ -648,7 +649,7 @@ rkskmt
 </div>
 </div>
 </div>
-<div id="66197f68" class="cell" data-execution_count="6">
+<div id="57fd896e" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a aria-label="1"></a>text <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/neko.txt"</span>, encoding<span class="op">=</span><span class="st">"utf-8"</span>).read()</span>
 <span id="cb10-2"><a aria-label="2"></a><span class="bu">print</span>(<span class="st">"総文字数:"</span>, <span class="bu">len</span>(text))</span>
 <span id="cb10-3"><a aria-label="3"></a><span class="bu">print</span>(<span class="st">"語彙サイズ:"</span>, <span class="bu">len</span>(<span class="bu">set</span>(text)))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
@@ -687,7 +688,7 @@ rkskmt
 <section id="語彙サイズの比較" class="slide level2">
 <h2>語彙サイズの比較</h2>
 <div class="slide-body">
-<div id="fa88ad7f" class="cell" data-execution_count="7">
+<div id="cd5e669a" class="cell" data-execution_count="7">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -791,7 +792,7 @@ rkskmt
 <section id="解答例" class="slide level2">
 <h2>解答例</h2>
 <div class="slide-body">
-<div id="c67a7c7e" class="cell" data-execution_count="8">
+<div id="1bde347d" class="cell" data-execution_count="8">
 <details class="code-fold">
 <summary>解答例を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a aria-label="1"></a><span class="im">from</span> collections <span class="im">import</span> Counter</span>

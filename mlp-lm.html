@@ -260,7 +260,8 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="2358ff6bec8a8884f3b599d2d11b432dd994379c">
+  <script src="attention-ui.js" defer=""></script>
+  <meta name="qmd-web-source" content="9990eecaea65f17d756d3065f9a3a40b2dbd70d9">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -348,7 +349,7 @@ rkskmt
 <section id="線形の変換を重ねても線形" class="slide level2">
 <h2>線形の変換を重ねても線形</h2>
 <div class="slide-body">
-<div id="49c2cecd" class="cell" data-execution_count="1">
+<div id="1dd0c4c2" class="cell" data-execution_count="1">
 <details class="code-fold">
 <summary>これまでのコード（softmax・cross_entropy・AdamW・Embedding・Linear）</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
@@ -424,7 +425,7 @@ rkskmt
 <span id="cb1-71"><a aria-label="71"></a>        <span class="cf">return</span> dy <span class="op">@</span> <span class="va">self</span>.W.T</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="e36a23b7" class="cell" data-execution_count="2">
+<div id="c1dedb95" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a aria-label="1"></a>np.random.seed(<span class="dv">0</span>)</span>
 <span id="cb2-2"><a aria-label="2"></a>l1, l2 <span class="op">=</span> Linear(<span class="dv">2</span>, <span class="dv">2</span>, bias<span class="op">=</span><span class="va">False</span>), Linear(<span class="dv">2</span>, <span class="dv">2</span>, bias<span class="op">=</span><span class="va">False</span>)</span>
 <span id="cb2-3"><a aria-label="3"></a>W <span class="op">=</span> l1.W <span class="op">@</span> l2.W                      <span class="co"># 2つの行列を先に掛けて1つにまとめる</span></span>
@@ -476,7 +477,7 @@ rkskmt
 <p><span class="math display">\[
 \mathrm{ReLU}(x) = \max(0,\ x)
 \]</span></p>
-<div id="a6fd0291" class="cell" data-execution_count="3">
+<div id="f75ab24c" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -485,7 +486,7 @@ rkskmt
 </div>
 </div>
 </div>
-<div id="538245f5" class="cell" data-execution_count="4">
+<div id="c1490b9c" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a aria-label="1"></a><span class="kw">class</span> ReLU:</span>
 <span id="cb4-2"><a aria-label="2"></a>    <span class="kw">def</span> params(<span class="va">self</span>):</span>
 <span id="cb4-3"><a aria-label="3"></a>        <span class="cf">return</span> []</span>
@@ -513,7 +514,7 @@ rkskmt
 <section id="peek-relu-sum" class="slide level2">
 <h2>ReLU を重み付きで足すと折れ線になる</h2>
 <div class="slide-body">
-<div id="96ce078f" class="cell" data-execution_count="5">
+<div id="78de60f7" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -548,7 +549,7 @@ rkskmt
 <ul>
 <li>名前の前に窓の長さだけ「・」を付け、1文字ずつずらして切り出す</li>
 </ul>
-<div id="40caa339" class="cell" data-execution_count="6">
+<div id="0b852edf" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a aria-label="1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
 <span id="cb6-2"><a aria-label="2"></a></span>
 <span id="cb6-3"><a aria-label="3"></a>names <span class="op">=</span> pd.read_csv(<span class="st">"data/chimei.csv"</span>)[<span class="st">"yomi"</span>].tolist()</span>
@@ -594,7 +595,7 @@ rkskmt
 </ul></li>
 <li>学習に使っていない175件での損失が、初めて見るデータへの性能</li>
 </ul>
-<div id="bc69bd7f" class="cell" data-execution_count="7">
+<div id="80ecdc12" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a aria-label="1"></a>perm <span class="op">=</span> np.random.default_rng(<span class="dv">42</span>).permutation(<span class="bu">len</span>(names))   <span class="co"># 名前の順番をランダムに並べ替える</span></span>
 <span id="cb8-2"><a aria-label="2"></a>n <span class="op">=</span> <span class="bu">int</span>(<span class="bu">len</span>(names) <span class="op">*</span> <span class="fl">0.9</span>)</span>
 <span id="cb8-3"><a aria-label="3"></a>train_names <span class="op">=</span> [names[i] <span class="cf">for</span> i <span class="kw">in</span> perm[:n]]   <span class="co"># 1,572件で学習</span></span>
@@ -613,7 +614,7 @@ rkskmt
 <li>埋め込み → つなげる → <code>Linear</code> → ReLU → <code>Linear</code> を1つのクラスにする</li>
 <li><code>backward</code> は <code>forward</code> の逆順にたどる（つなげた24次元を、3文字分の8次元に戻してから埋め込みへ）</li>
 </ul>
-<div id="3f0eb047" class="cell" data-execution_count="8">
+<div id="9f7bed47" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a aria-label="1"></a><span class="kw">class</span> MLPLM:</span>
 <span id="cb10-2"><a aria-label="2"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, ctx, d<span class="op">=</span><span class="dv">8</span>, hidden<span class="op">=</span><span class="dv">64</span>):</span>
 <span id="cb10-3"><a aria-label="3"></a>        <span class="va">self</span>.ctx, <span class="va">self</span>.d <span class="op">=</span> ctx, d</span>
@@ -654,7 +655,7 @@ rkskmt
 <span id="cb11-15"><a aria-label="15"></a><span class="bu">print</span>(<span class="ss">f"train loss: </span><span class="sc">{</span>cross_entropy(model.forward(X), y)[<span class="dv">0</span>]<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
 <span id="cb11-16"><a aria-label="16"></a><span class="bu">print</span>(<span class="ss">f"val   loss: </span><span class="sc">{</span>cross_entropy(model.forward(Xv), yv)[<span class="dv">0</span>]<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="e1888a98" class="cell" data-execution_count="10">
+<div id="0269f9d5" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-stdout">
 <pre><code>train loss: 1.8791
 val   loss: 2.6037</code></pre>
@@ -685,7 +686,7 @@ val   loss: 2.6037</code></pre>
 <span id="cb13-10"><a aria-label="10"></a>        window <span class="op">=</span> window[<span class="dv">1</span>:] <span class="op">+</span> [i]     <span class="co"># 窓を1文字ずらす</span></span>
 <span id="cb13-11"><a aria-label="11"></a>    <span class="bu">print</span>(s)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="4996e482" class="cell" data-execution_count="12">
+<div id="d4ad7a4a" class="cell" data-execution_count="12">
 <div class="cell-output cell-output-stdout">
 <pre><code>さばあし
 いけだし
@@ -733,7 +734,7 @@ val   loss: 2.6037</code></pre>
 <section id="実在の名前と一致する生成" class="slide level2">
 <h2>実在の名前と一致する生成</h2>
 <div class="slide-body">
-<div id="8c3ea0ea" class="cell" data-execution_count="13">
+<div id="fd49202a" class="cell" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a aria-label="1"></a>made <span class="op">=</span> [<span class="st">"さばあし"</span>, <span class="st">"いけだし"</span>, <span class="st">"さながわし"</span>, <span class="st">"いせやし"</span>, <span class="st">"えいへいし"</span>]   <span class="co"># 生成した名前から</span></span>
 <span id="cb15-2"><a aria-label="2"></a><span class="cf">for</span> s <span class="kw">in</span> made:</span>
 <span id="cb15-3"><a aria-label="3"></a>    <span class="bu">print</span>(s, <span class="st">"→"</span>, <span class="st">"実在する"</span> <span class="cf">if</span> s <span class="kw">in</span> names <span class="cf">else</span> <span class="st">"実在しない"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
@@ -952,7 +953,7 @@ val   loss: 2.6037</code></pre>
 <span id="cb17-14"><a aria-label="14"></a><span class="co"># 名前1つから「文字数+1」個の窓が取れる。前に付ける「・」の数が窓の長さと一緒に増えるので、組数は窓の長さによらない</span></span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="138b7bfb" class="cell" data-execution_count="16">
+<div id="5250d239" class="cell" data-execution_count="16">
 <div class="cell-output cell-output-stdout">
 <pre><code>かわさ → [('き', 0.658), ('か', 0.052), ('ち', 0.043)]
 よこは → [('し', 0.238), ('ま', 0.226), ('ち', 0.132)]

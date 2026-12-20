@@ -260,7 +260,8 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="3b24a1cd9088238eeda0156d417f69b390130035">
+  <script src="attention-ui.js" defer=""></script>
+  <meta name="qmd-web-source" content="c92641b65dc722d43771fe21fa838b079448624a">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -370,7 +371,7 @@ rkskmt
 <p><span class="math display">\[
 (1, 1) \cdot (2, 2) = 1 \times 2 + 1 \times 2 = 4
 \]</span></p>
-<div id="88ca0675" class="cell" data-execution_count="1">
+<div id="f0554ea8" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -445,7 +446,7 @@ rkskmt
 <section id="peek-attn-calc" class="slide level2">
 <h2>コードで確かめる</h2>
 <div class="slide-body">
-<div id="a2740bcc" class="cell" data-execution_count="2">
+<div id="31a5329c" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a aria-label="2"></a></span>
 <span id="cb1-3"><a aria-label="3"></a>K <span class="op">=</span> np.array([[<span class="fl">1.0</span>, <span class="fl">1.0</span>], [<span class="fl">1.0</span>, <span class="fl">0.0</span>], [<span class="fl">0.0</span>, <span class="fl">1.0</span>]])   <span class="co"># key（「名前」「は」「まだ」）</span></span>
@@ -492,7 +493,7 @@ rkskmt
 <li>この性質を持つ関数：<a href="./bigram-neural.html#peek-softmax" class="peek"><strong>softmax</strong></a>（<span class="math inline">\(e^s\)</span> を取って合計で割る）</li>
 </ul>
 </div>
-<div id="5d6446d0" class="cell" data-execution_count="3">
+<div id="57ca081c" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb3-2"><a aria-label="2"></a></span>
 <span id="cb3-3"><a aria-label="3"></a><span class="kw">def</span> softmax(s):</span>
@@ -622,7 +623,7 @@ rkskmt
 <section id="解答例" class="slide level2">
 <h2>解答例</h2>
 <div class="slide-body">
-<div id="85280873" class="cell" data-execution_count="4">
+<div id="7ed27698" class="cell" data-execution_count="4">
 <details class="code-fold">
 <summary>解答例を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>

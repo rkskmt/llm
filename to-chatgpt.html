@@ -260,7 +260,8 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="6d982c1312c2c367534c2c40c88547c7c3b7d62e">
+  <script src="attention-ui.js" defer=""></script>
+  <meta name="qmd-web-source" content="7f179dc80683ebba36e5ad42cf78b924ed2cfe8b">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -366,7 +367,7 @@ rkskmt
 <section id="peek-scale" class="slide level2">
 <h2>違い1：規模</h2>
 <div class="slide-body">
-<div id="23e39246" class="cell" data-execution_count="1">
+<div id="e05a7d4f" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -393,7 +394,7 @@ rkskmt
 <ul>
 <li>パラメータは float32 の数で、<span class="hl">1個が4バイト</span>（個数を掛けるとモデルの大きさになる）</li>
 </ul>
-<div id="9d57402c" class="cell" data-execution_count="2">
+<div id="4e40624d" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="cf">for</span> name, p <span class="kw">in</span> [(<span class="st">"自作 GPT"</span>, <span class="dv">817_125</span>), (<span class="st">"GPT-2"</span>, <span class="fl">1.5e9</span>), (<span class="st">"GPT-3"</span>, <span class="fl">175e9</span>)]:</span>
 <span id="cb1-2"><a aria-label="2"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ch">\t</span><span class="sc">{</span>p <span class="op">*</span> <span class="dv">4</span> <span class="op">/</span> <span class="fl">1e9</span><span class="sc">:,.4f}</span><span class="ss"> GB"</span>)   <span class="co"># 数1個 = 4バイト</span></span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -527,7 +528,7 @@ GPT-3   700.0000 GB</code></pre>
 <section id="自作-gpt-に質問する" class="slide level2">
 <h2>自作 GPT に質問する</h2>
 <div class="slide-body">
-<div id="391296d2" class="cell" data-execution_count="4">
+<div id="634b099d" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb3-2"><a aria-label="2"></a><span class="im">from</span> gpt <span class="im">import</span> load</span>
 <span id="cb3-3"><a aria-label="3"></a></span>
@@ -642,7 +643,7 @@ GPT-3   700.0000 GB</code></pre>
 <section id="自作-gpt-に事実を聞く" class="slide level2">
 <h2>自作 GPT に事実を聞く</h2>
 <div class="slide-body">
-<div id="b1809eca" class="cell" data-execution_count="5">
+<div id="84d95a12" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a aria-label="1"></a><span class="bu">print</span>(gen(<span class="st">"主人の名前は"</span>, <span class="dv">50</span>, seed<span class="op">=</span><span class="dv">1</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>主人の名前はちょいとか、さぞにはどうかもちょっとこの通りですと思いでしょう。御前はそれで」「私もするところがおい</code></pre>
@@ -705,7 +706,7 @@ GPT-3   700.0000 GB</code></pre>
 <section id="ハルシネーションを調べる" class="slide level2">
 <h2>ハルシネーションを調べる</h2>
 <div class="slide-body">
-<div id="9843054f" class="cell" data-execution_count="6">
+<div id="90c00473" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a aria-label="1"></a><span class="bu">print</span>(gen(<span class="st">"吾輩の主人は"</span>, <span class="dv">60</span>, seed<span class="op">=</span><span class="dv">10</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>吾輩の主人は大きな岩へ出て来た。と云いのはまたものである。その後ろが一本気に罹ったところがないところだと云って、その辺になる程度を取</code></pre>
@@ -714,7 +715,7 @@ GPT-3   700.0000 GB</code></pre>
 <ul>
 <li>冒頭に「<strong>主人は大きな岩へ出て来た</strong>」という主張がある（本文で確かめる）</li>
 </ul>
-<div id="7b87672b" class="cell" data-execution_count="7">
+<div id="a759f5e3" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a aria-label="1"></a>text <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/neko.txt"</span>, encoding<span class="op">=</span><span class="st">"utf-8"</span>).read()</span>
 <span id="cb9-2"><a aria-label="2"></a><span class="bu">print</span>(<span class="st">"主人は大きな:"</span>, text.count(<span class="st">"主人は大きな"</span>), <span class="st">"回"</span>)</span>
 <span id="cb9-3"><a aria-label="3"></a><span class="bu">print</span>(<span class="st">"大きな岩:"</span>, text.count(<span class="st">"大きな岩"</span>), <span class="st">"回"</span>)</span>
@@ -761,7 +762,7 @@ GPT-3   700.0000 GB</code></pre>
 <li>出力のうち、事実として述べている部分に下線を引く（紙でよい）</li>
 <li>下線の部分が本文にあるかを、<code>in</code> 演算子や <code>count</code> で調べて書く（<code>"○○" in text</code> など）</li>
 </ol>
-<div id="e30ee464" class="cell" data-execution_count="8">
+<div id="0b6593bf" class="cell" data-execution_count="8">
 <details class="code-fold">
 <summary>解答の型を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a aria-label="1"></a>text <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/neko.txt"</span>, encoding<span class="op">=</span><span class="st">"utf-8"</span>).read()</span>
@@ -850,7 +851,7 @@ GPT-3   700.0000 GB</code></pre>
 <section id="解答例" class="slide level2">
 <h2>解答例</h2>
 <div class="slide-body">
-<div id="f73e5b6f" class="cell" data-execution_count="9">
+<div id="ea6cd2e9" class="cell" data-execution_count="9">
 <details class="code-fold">
 <summary>解答例を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a aria-label="1"></a><span class="co"># 問題1</span></span>

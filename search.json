@@ -361,14 +361,14 @@
     "href": "bigram-counting.html#練習問題",
     "title": "バイグラム",
     "section": "練習問題",
-    "text": "練習問題\n\n以下の問題をPythonコードで解け。\n問題1：「か」の次の分布を棒グラフにする\n「か」の次に来る文字の確率分布を、確率の高い順に上位10文字の棒グラフで表示せよ。\n\nchimei.csv を data/ に配置し、本編のコードで P まで作る\n「か」の行 P[stoi[\"か\"]] から上位10個の添字を取る（argsort を利用）\nplt.bar で描画（x軸ラベルは文字。import japanize_matplotlib を入れる）\n\n問題2：名前の最後に来られる文字\n74文字のうち、名前の最後の文字になれるもの（「・」列の回数が1以上の文字）をすべて挙げよ。何種類あるか（先に予想してから数えること）。"
+    "text": "練習問題\n\n以下の問題をPythonコードで解け。\n問題1：「か」の次の分布を棒グラフにする\n「か」の次に来る文字の確率分布を、確率の高い順に上位10文字の棒グラフで表示せよ。\n\nchimei.csv を data/ に配置し、本編のコードで P まで作る\n「か」の行 P[stoi[\"か\"]] から上位10個の添字を取る（argsort を利用）\n1行に1文字ずつ print で表示（文字、確率、棒の順。棒は \"■\" * 個数 で作り、確率1%につき■1個）\n\n問題2：名前の最後に来られる文字\n74文字のうち、名前の最後の文字になれるもの（「・」列の回数が1以上の文字）をすべて挙げよ。何種類あるか（先に予想してから数えること）。"
   },
   {
     "objectID": "bigram-counting.html#解答例",
     "href": "bigram-counting.html#解答例",
     "title": "バイグラム",
     "section": "解答例",
-    "text": "解答例\n\n\n\n解答例を見る\nimport japanize_matplotlib\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\n\nnames = pd.read_csv(\"data/chimei.csv\")[\"yomi\"].tolist()\nchars = [\"・\"] + sorted(set(\"\".join(names)))\nstoi = {c: i for i, c in enumerate(chars)}\nN = np.zeros((75, 75), dtype=int)\nfor name in names:\n    seq = \"・\" + name + \"・\"\n    for a, b in zip(seq, seq[1:]):\n        N[stoi[a], stoi[b]] += 1\nP = N / N.sum(axis=1, keepdims=True)\n\n# 問題1\nrow = P[stoi[\"か\"]]\ntop = row.argsort()[::-1][:10]\nplt.figure(figsize=(7, 3))\nplt.bar([chars[i] for i in top], row[top], color=\"#5dade2\")\nplt.ylabel(\"確率\")\nplt.title(\"「か」の次に来る文字トップ10\")\nplt.tight_layout()\nplt.show()\n\n# 問題2\nenders = [chars[i] for i in range(1, 75) if N[i, 0] &gt; 0]\nprint(f\"最後に来られる文字（{len(enders)}種類）:\", enders)\n\n\n\n\n\n\n\n\n\n最後に来られる文字（6種類）: ['う', 'く', 'し', 'ち', 'ら', 'ん']\n\n\n\n1,747件の最後の文字はごく少数（市・町・村・区の読みの語尾）"
+    "text": "解答例\n\n\n\n解答例を見る\nimport numpy as np\nimport pandas as pd\n\nnames = pd.read_csv(\"data/chimei.csv\")[\"yomi\"].tolist()\nchars = [\"・\"] + sorted(set(\"\".join(names)))\nstoi = {c: i for i, c in enumerate(chars)}\nN = np.zeros((75, 75), dtype=int)\nfor name in names:\n    seq = \"・\" + name + \"・\"\n    for a, b in zip(seq, seq[1:]):\n        N[stoi[a], stoi[b]] += 1\nP = N / N.sum(axis=1, keepdims=True)\n\n# 問題1\nrow = P[stoi[\"か\"]]\ntop = row.argsort()[::-1][:10]\nfor i in top:\n    print(chars[i], f\"{row[i]:.2f}\", \"■\" * round(row[i] * 100))\n\n# 問題2\nenders = [chars[i] for i in range(1, 75) if N[i, 0] &gt; 0]\nprint(f\"最後に来られる文字（{len(enders)}種類）:\", enders)\n\n\nわ 0.19 ■■■■■■■■■■■■■■■■■■■\nし 0.13 ■■■■■■■■■■■■■\nみ 0.09 ■■■■■■■■■\nい 0.07 ■■■■■■■\nち 0.04 ■■■■\nま 0.04 ■■■■\nが 0.04 ■■■■\nさ 0.03 ■■■\nつ 0.03 ■■■\nた 0.03 ■■■\n最後に来られる文字（6種類）: ['う', 'く', 'し', 'ち', 'ら', 'ん']\n\n\n\n1,747件の最後の文字はごく少数（市・町・村・区の読みの語尾）"
   },
   {
     "objectID": "bigram-counting.html#問題3の解答例",

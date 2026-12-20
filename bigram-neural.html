@@ -261,7 +261,7 @@
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
   <script src="attention-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="a49cedf8b89f8fd0059461124a48fda108defb61">
+  <meta name="qmd-web-source" content="496f42efbf767df4dd08f5a6c230d119d0fd120f">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -363,7 +363,7 @@ rkskmt
 <li>モデルに入れるために、文字番号を75次元のベクトルにする</li>
 <li><strong>one-hot ベクトル</strong>：その文字の位置だけ 1、あとは全部 0</li>
 </ul>
-<div id="12a8f426" class="cell" data-execution_count="1">
+<div id="35142df8" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a aria-label="2"></a></span>
 <span id="cb1-3"><a aria-label="3"></a>x <span class="op">=</span> np.array([<span class="dv">2</span>, <span class="dv">0</span>])                          <span class="co"># 文字番号 2 と 0</span></span>
@@ -412,7 +412,7 @@ rkskmt
 <p><span class="math display">\[
 \mathrm{softmax}(s_k) = \frac{e^{s_k}}{\sum_j e^{s_j}}
 \]</span></p>
-<div id="9089a01b" class="cell" data-execution_count="2">
+<div id="b2a808e4" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="kw">def</span> softmax(s):</span>
 <span id="cb3-2"><a aria-label="2"></a>    e <span class="op">=</span> np.exp(s <span class="op">-</span> s.<span class="bu">max</span>(axis<span class="op">=-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>))   <span class="co"># 最大値を引いても結果は同じ（大きな値で溢れない）</span></span>
 <span id="cb3-3"><a aria-label="3"></a>    <span class="cf">return</span> e <span class="op">/</span> e.<span class="bu">sum</span>(axis<span class="op">=-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)        <span class="co"># 行ごと（最後の軸）に合計1</span></span>
@@ -435,7 +435,7 @@ rkskmt
 <section id="softmax-の性質" class="slide level2">
 <h2>softmax の性質</h2>
 <div class="slide-body">
-<div id="2e3c9efe" class="cell" data-execution_count="3">
+<div id="275b1045" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -469,7 +469,7 @@ rkskmt
 <p><span class="math display">\[
 \text{損失} = -\log\big(\text{正解に付けた確率}\big)
 \]</span></p>
-<div id="c4c7181c" class="cell" data-execution_count="4">
+<div id="5d631de5" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -498,7 +498,7 @@ rkskmt
 </ul></li>
 <li>スコアは <span class="math inline">\(XW\)</span> なので、<span class="math inline">\(W\)</span> への勾配は <span class="math inline">\(X^\top (P - Y) / N\)</span></li>
 </ul>
-<div id="44739a1a" class="cell" data-execution_count="5">
+<div id="ea3d45e6" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a aria-label="1"></a><span class="kw">def</span> cross_entropy(logits, targets):</span>
 <span id="cb5-2"><a aria-label="2"></a>    <span class="co">"""平均の交差エントロピーと、スコアへの勾配（P - Y を N で割ったもの）"""</span></span>
 <span id="cb5-3"><a aria-label="3"></a>    V <span class="op">=</span> logits.shape[<span class="op">-</span><span class="dv">1</span>]</span>
@@ -517,7 +517,7 @@ rkskmt
 <ul>
 <li><span class="math inline">\(W\)</span> の1つの要素を少し動かし、損失の変化から勾配を求めて、式の勾配と比べる</li>
 </ul>
-<div id="e071d91b" class="cell" data-execution_count="6">
+<div id="b068dc7d" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a aria-label="1"></a>np.random.seed(<span class="dv">0</span>)</span>
 <span id="cb6-2"><a aria-label="2"></a>Xs <span class="op">=</span> np.eye(<span class="dv">75</span>)[np.random.randint(<span class="dv">75</span>, size<span class="op">=</span><span class="dv">20</span>)]    <span class="co"># 20組の one-hot</span></span>
 <span id="cb6-3"><a aria-label="3"></a>ys <span class="op">=</span> np.random.randint(<span class="dv">75</span>, size<span class="op">=</span><span class="dv">20</span>)                 <span class="co"># 正解の文字</span></span>
@@ -549,7 +549,7 @@ rkskmt
 <li>更新の大きさを決めるのが<strong>学習率</strong>（<code>lr</code>）</li>
 </ul></li>
 </ul>
-<div id="d0844b48" class="cell" data-execution_count="7">
+<div id="05eb1b07" class="cell" data-execution_count="7">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -605,7 +605,7 @@ rkskmt
 </ul></li>
 <li><code>params</code>：（パラメータ, その勾配）の組の一覧</li>
 </ul>
-<div id="dca5bc3a" class="cell" data-execution_count="8">
+<div id="804fe4d4" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a aria-label="1"></a><span class="kw">class</span> AdamW:</span>
 <span id="cb8-2"><a aria-label="2"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, params, lr<span class="op">=</span><span class="fl">1e-3</span>, betas<span class="op">=</span>(<span class="fl">0.9</span>, <span class="fl">0.999</span>), eps<span class="op">=</span><span class="fl">1e-8</span>, weight_decay<span class="op">=</span><span class="fl">0.01</span>):</span>
 <span id="cb8-3"><a aria-label="3"></a>        <span class="va">self</span>.params, <span class="va">self</span>.lr, <span class="va">self</span>.eps, <span class="va">self</span>.wd <span class="op">=</span> params, lr, eps, weight_decay</span>
@@ -658,7 +658,7 @@ rkskmt
 <span id="cb9-23"><a aria-label="23"></a>    <span class="cf">if</span> it <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">10</span>, <span class="dv">50</span>, <span class="dv">100</span>):</span>
 <span id="cb9-24"><a aria-label="24"></a>        <span class="bu">print</span>(<span class="ss">f"更新 </span><span class="sc">{</span>it<span class="sc">:3d}</span><span class="ss">回 | Loss: </span><span class="sc">{</span>loss<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="91c86016" class="cell" data-execution_count="10">
+<div id="5376ff48" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-stdout">
 <pre><code>更新   1回 | Loss: 4.3175
 更新  10回 | Loss: 2.4495
@@ -687,7 +687,7 @@ rkskmt
 <span id="cb11-2"><a aria-label="2"></a><span class="bu">print</span>(<span class="st">"P(う|ょ)  数え:"</span>, P_count[stoi[<span class="st">'ょ'</span>], stoi[<span class="st">'う'</span>]].<span class="bu">round</span>(<span class="dv">3</span>),</span>
 <span id="cb11-3"><a aria-label="3"></a>      <span class="st">" 学習:"</span>, P_learn[stoi[<span class="st">'ょ'</span>], stoi[<span class="st">'う'</span>]].<span class="bu">round</span>(<span class="dv">3</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="70f18bd9" class="cell" data-execution_count="13">
+<div id="5009df71" class="cell" data-execution_count="13">
 <div class="cell-output cell-output-stdout">
 <pre><code>確率の差の最大: 0.0067
 P(う|ょ)  数え: 0.99  学習: 0.986</code></pre>
@@ -755,7 +755,7 @@ P(う|ょ)  数え: 0.99  学習: 0.986</code></pre>
 <span id="cb13-10"><a aria-label="10"></a>        s <span class="op">+=</span> chars[i]</span>
 <span id="cb13-11"><a aria-label="11"></a>    <span class="bu">print</span>(s)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="79b3accd" class="cell" data-execution_count="15">
+<div id="e76e77ab" class="cell" data-execution_count="15">
 <div class="cell-output cell-output-stdout">
 <pre><code>とさいいままちょうむら
 みいなかわち
@@ -869,7 +869,7 @@ P(う|ょ)  数え: 0.99  学習: 0.986</code></pre>
 <section id="解答例" class="slide level2">
 <h2>解答例</h2>
 <div class="slide-body">
-<div id="ef0177e9" class="cell" data-execution_count="16">
+<div id="3575fcb3" class="cell" data-execution_count="16">
 <details class="code-fold">
 <summary>解答例を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>

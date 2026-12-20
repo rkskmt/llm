@@ -260,7 +260,8 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="87fc133828f2395a4e984f0e56e27261cdf89bf5">
+  <script src="attention-ui.js" defer=""></script>
+  <meta name="qmd-web-source" content="d8488a137002483a5beb75c76165a66c08cf57c8">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -287,7 +288,7 @@ rkskmt
 <li>モデルの出力は<strong>確率分布</strong>で、生成の結果は<span class="hl">分布から文字をどう選ぶか</span>で変わる</li>
 <li>この回は、選び方を変える設定を2つ扱う</li>
 </ul>
-<div id="91474402" class="cell" data-execution_count="2">
+<div id="8a0d69c8" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a aria-label="2"></a><span class="im">from</span> gpt <span class="im">import</span> load, softmax</span>
 <span id="cb1-3"><a aria-label="3"></a></span>
@@ -305,7 +306,7 @@ rkskmt
 <ul>
 <li>最も確率の高い文字を選び続ける方法（<strong>argmax</strong>）</li>
 </ul>
-<div id="26e9e574" class="cell" data-execution_count="3">
+<div id="c3a5b834" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a aria-label="1"></a><span class="kw">def</span> gen(prompt, n, temperature<span class="op">=</span><span class="fl">1.0</span>, top_k<span class="op">=</span><span class="va">None</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
 <span id="cb2-2"><a aria-label="2"></a>    np.random.seed(seed)</span>
 <span id="cb2-3"><a aria-label="3"></a>    idx <span class="op">=</span> np.array([[stoi[c] <span class="cf">for</span> c <span class="kw">in</span> prompt]])</span>
@@ -369,7 +370,7 @@ rkskmt
 <li><span class="math inline">\(T &gt; 1\)</span>：スコアの差が縮まり、分布が<strong>平らになる</strong>（確率の低い文字も選ばれやすくなる）</li>
 <li><span class="math inline">\(T \to 0\)</span>：ほぼ argmax。<span class="math inline">\(T = 1\)</span>：モデルの分布そのまま</li>
 </ul>
-<div id="80ce324c" class="cell" data-execution_count="4">
+<div id="3f88b139" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -389,7 +390,7 @@ rkskmt
 <ul>
 <li><a href="./bigram-neural.html#peek-softmax" class="peek">softmax</a>のスコア (2, 1, −1) を、<span class="math inline">\(T\)</span> で割ってから softmax に入れる</li>
 </ul>
-<div id="dbe73368" class="cell" data-execution_count="5">
+<div id="71a7073b" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a aria-label="1"></a>s <span class="op">=</span> np.array([<span class="fl">2.0</span>, <span class="fl">1.0</span>, <span class="op">-</span><span class="fl">1.0</span>])</span>
 <span id="cb4-2"><a aria-label="2"></a><span class="cf">for</span> T <span class="kw">in</span> [<span class="fl">0.5</span>, <span class="fl">1.0</span>, <span class="fl">2.0</span>]:</span>
 <span id="cb4-3"><a aria-label="3"></a>    <span class="bu">print</span>(<span class="ss">f"T=</span><span class="sc">{</span>T<span class="sc">}</span><span class="ss">:"</span>, softmax(s <span class="op">/</span> T).<span class="bu">round</span>(<span class="dv">3</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
@@ -441,7 +442,7 @@ T=2.0: [0.547 0.331 0.122]</code></pre>
 </div>
 </div>
 </div>
-<div id="33a47c73" class="cell" data-execution_count="6">
+<div id="2bf29952" class="cell" data-execution_count="6">
 <div class="cell-output cell-output-stdout">
 <pre><code>--- A ---
 吾輩は最男子分修瓢不近頃を荒月恋逢うち」絶繰警飯相恋用さ人を雁彩就べ望剃日か尽漢成院決叭嫌気さ宝梯七代る先海幾髯したと注勇家にアゼ底たびを袖そ皆な顔付飛支糾かぬと仕て 
@@ -471,7 +472,7 @@ T=2.0: [0.547 0.331 0.122]</code></pre>
 <li><span class="math inline">\(T\)</span> を上げると確率の低い文字が選ばれやすくなる</li>
 <li><strong>top-k</strong>：<strong>上位 <span class="math inline">\(k\)</span> 文字だけ残し</strong>、それ以外のスコアを <span class="math inline">\(-\infty\)</span> にしてから抽選する</li>
 </ul>
-<div id="0c6bf9ff" class="cell" data-execution_count="7">
+<div id="d9fa72e6" class="cell" data-execution_count="7">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -483,7 +484,7 @@ T=2.0: [0.547 0.331 0.122]</code></pre>
 <ul>
 <li><a href="./position-mask.html#peek-causal-mask" class="peek">因果マスク</a>と同じく、softmax の前にスコアを <span class="math inline">\(-\infty\)</span> にして確率を0にする</li>
 </ul>
-<div id="9fe8e979" class="cell" data-execution_count="8">
+<div id="7f6c2704" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a aria-label="1"></a><span class="bu">print</span>(gen(<span class="st">"吾輩は"</span>, <span class="dv">80</span>, temperature<span class="op">=</span><span class="fl">2.0</span>, top_k<span class="op">=</span><span class="dv">40</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>吾輩は例不明多に感嘆気研の至るよれざいが大根本論出壺名しであろうか」もやみ、何はやーをもっとか主人だ」「そりゃ？　さうにしてかえがね、こっほう事が面倒臭の情」あげで」</code></pre>
@@ -511,7 +512,7 @@ T=2.0: [0.547 0.331 0.122]</code></pre>
 </ul></li>
 <li><strong>top-p</strong>（<span class="en">nucleus sampling</span>）：確率の高い順に足していき、==合計が <span class="math inline">\(p\)</span> に達するまでの文字==を残す</li>
 </ul>
-<div id="e44b2228" class="cell" data-execution_count="9">
+<div id="c1993d49" class="cell" data-execution_count="9">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -572,7 +573,7 @@ T=2.0: [0.547 0.331 0.122]</code></pre>
 <li>確率的に生成しても、結果を再現できる</li>
 </ul></li>
 </ul>
-<div id="e138c7f2" class="cell" data-execution_count="10">
+<div id="8f25b132" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a aria-label="1"></a>np.random.seed(<span class="dv">0</span>)</span>
 <span id="cb10-2"><a aria-label="2"></a><span class="bu">print</span>(np.random.choice(<span class="dv">3</span>, size<span class="op">=</span><span class="dv">8</span>, p<span class="op">=</span>[<span class="fl">0.7</span>, <span class="fl">0.2</span>, <span class="fl">0.1</span>]))</span>
 <span id="cb10-3"><a aria-label="3"></a>np.random.seed(<span class="dv">0</span>)</span>
@@ -582,7 +583,7 @@ T=2.0: [0.547 0.331 0.122]</code></pre>
 [0 1 0 0 0 0 0 1]</code></pre>
 </div>
 </div>
-<div id="839429ea" class="cell" data-execution_count="11">
+<div id="57d7cb02" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a aria-label="1"></a>a <span class="op">=</span> gen(<span class="st">"吾輩は"</span>, <span class="dv">40</span>, temperature<span class="op">=</span><span class="fl">0.8</span>, seed<span class="op">=</span><span class="dv">7</span>)</span>
 <span id="cb12-2"><a aria-label="2"></a>b <span class="op">=</span> gen(<span class="st">"吾輩は"</span>, <span class="dv">40</span>, temperature<span class="op">=</span><span class="fl">0.8</span>, seed<span class="op">=</span><span class="dv">7</span>)   <span class="co"># 同じシードでもう一度</span></span>
 <span id="cb12-3"><a aria-label="3"></a>c <span class="op">=</span> gen(<span class="st">"吾輩は"</span>, <span class="dv">40</span>, temperature<span class="op">=</span><span class="fl">0.8</span>, seed<span class="op">=</span><span class="dv">8</span>)   <span class="co"># シードを変える</span></span>
@@ -724,7 +725,7 @@ T=2.0: [0.547 0.331 0.122]</code></pre>
 <section id="解答例" class="slide level2">
 <h2>解答例</h2>
 <div class="slide-body">
-<div id="0aadf830" class="cell" data-execution_count="12">
+<div id="f11f9ff7" class="cell" data-execution_count="12">
 <details class="code-fold">
 <summary>解答例を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a aria-label="1"></a><span class="co"># 問題1</span></span>

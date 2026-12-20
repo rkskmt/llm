@@ -260,6 +260,7 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
+  <script src="attention-ui.js" defer=""></script>
   <meta name="qmd-web-source" content="cf32798316f811d125951b7f8eb37ffa0992913f">
 </head>
 <body class="quarto-light">
@@ -314,7 +315,7 @@ rkskmt
 <ul>
 <li>ミニバッチで学習するので、この回から入力は<span class="hl">複数の文をまとめた3次元の配列</span>：（バッチ, 文字数, 次元）</li>
 </ul>
-<div id="28048d48" class="cell" data-execution_count="1">
+<div id="44663409" class="cell" data-execution_count="1">
 <details class="code-fold">
 <summary>これまでのコード（softmax・Linear・ReLU）</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
@@ -358,7 +359,7 @@ rkskmt
 <span id="cb1-39"><a aria-label="39"></a>        <span class="cf">return</span> dy <span class="op">*</span> <span class="va">self</span>.mask</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="6be38795" class="cell" data-execution_count="2">
+<div id="fbc6637a" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a aria-label="1"></a>x <span class="op">=</span> np.random.randn(<span class="dv">32</span>, <span class="dv">5</span>, <span class="dv">8</span>)          <span class="co"># 32文・5文字・8次元</span></span>
 <span id="cb2-2"><a aria-label="2"></a><span class="bu">print</span>(x.T.shape)                       <span class="co"># .T はすべての軸を逆順にする</span></span>
 <span id="cb2-3"><a aria-label="3"></a><span class="bu">print</span>(x.swapaxes(<span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>).shape)        <span class="co"># 最後の2軸だけ入れ替わる</span></span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
@@ -379,7 +380,7 @@ rkskmt
 <section id="ヘッドをバッチ対応にする" class="slide level2">
 <h2>ヘッドをバッチ対応にする</h2>
 <div class="slide-body">
-<div id="279b5620" class="cell" data-execution_count="3">
+<div id="520ce8d3" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a aria-label="1"></a><span class="kw">class</span> Head:</span>
 <span id="cb4-2"><a aria-label="2"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, n_embd, head_size, block_size):</span>
 <span id="cb4-3"><a aria-label="3"></a>        <span class="va">self</span>.query <span class="op">=</span> Linear(n_embd, head_size, bias<span class="op">=</span><span class="va">False</span>)</span>
@@ -438,7 +439,7 @@ rkskmt
 <section id="peek-multihead" class="slide level2">
 <h2>Multi-Head Attention</h2>
 <div class="slide-body">
-<div id="4cba9879" class="cell" data-execution_count="4">
+<div id="480b6a59" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a aria-label="1"></a><span class="kw">class</span> MultiHead:</span>
 <span id="cb6-2"><a aria-label="2"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, n_embd, n_head, block_size):</span>
 <span id="cb6-3"><a aria-label="3"></a>        <span class="va">self</span>.head_size <span class="op">=</span> n_embd <span class="op">//</span> n_head          <span class="co"># 幅を等分する（合計は元の幅）</span></span>
@@ -525,7 +526,7 @@ rkskmt
 </ul></li>
 <li><strong>FFN</strong>（<span class="en">feed-forward network</span>）：各位置のベクトルに、2層の MLP（線形 → ReLU → 線形）を通す</li>
 </ul>
-<div id="f24c775c" class="cell" data-execution_count="5">
+<div id="28071d64" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a aria-label="1"></a><span class="kw">class</span> FeedForward:</span>
 <span id="cb8-2"><a aria-label="2"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, n_embd):</span>
 <span id="cb8-3"><a aria-label="3"></a>        <span class="va">self</span>.l1 <span class="op">=</span> Linear(n_embd, <span class="dv">4</span> <span class="op">*</span> n_embd)       <span class="co"># 4倍の幅に広げる</span></span>
@@ -686,7 +687,7 @@ rkskmt
 <section id="解答例" class="slide level2">
 <h2>解答例</h2>
 <div class="slide-body">
-<div id="170b2206" class="cell" data-execution_count="6">
+<div id="52619f91" class="cell" data-execution_count="6">
 <details class="code-fold">
 <summary>解答例を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a aria-label="1"></a><span class="co"># 問題1: 各ヘッド (2, 10, 24) → cat (2, 10, 96) → proj (2, 10, 96)</span></span>

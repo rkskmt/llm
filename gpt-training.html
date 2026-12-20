@@ -260,7 +260,8 @@
   <script src="badge-ui.js" defer=""></script>
   <script src="toc-ui.js" defer=""></script>
   <script src="network-ui.js" defer=""></script>
-  <meta name="qmd-web-source" content="2b2b4e708334f74d962b85a31a018c2d89dc4850">
+  <script src="attention-ui.js" defer=""></script>
+  <meta name="qmd-web-source" content="739f334a040404e4bb6b6d2d8e24642ccc420df6">
 </head>
 <body class="quarto-light">
   <div class="reveal">
@@ -310,7 +311,7 @@ rkskmt
 <ul>
 <li>文章を <strong>64文字</strong>（<code>block_size</code>）ずつ切り出し、「1文字ずらし」を正解にする</li>
 </ul>
-<div id="b7d4e023" class="cell" data-execution_count="2">
+<div id="c48981af" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a aria-label="1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a aria-label="2"></a></span>
 <span id="cb1-3"><a aria-label="3"></a>text <span class="op">=</span> <span class="bu">open</span>(<span class="st">"data/neko.txt"</span>, encoding<span class="op">=</span><span class="st">"utf-8"</span>).read()</span>
@@ -343,7 +344,7 @@ rkskmt
 <section id="ミニバッチを切り出す" class="slide level2">
 <h2>ミニバッチを切り出す</h2>
 <div class="slide-body">
-<div id="64ea108e" class="cell" data-execution_count="3">
+<div id="656c16f8" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a aria-label="1"></a><span class="kw">def</span> get_batch(data, block_size<span class="op">=</span><span class="dv">64</span>, batch_size<span class="op">=</span><span class="dv">32</span>):</span>
 <span id="cb3-2"><a aria-label="2"></a>    ix <span class="op">=</span> np.random.randint(<span class="bu">len</span>(data) <span class="op">-</span> block_size <span class="op">-</span> <span class="dv">1</span>, size<span class="op">=</span>batch_size)</span>
 <span id="cb3-3"><a aria-label="3"></a>    x <span class="op">=</span> np.stack([data[i:i <span class="op">+</span> block_size] <span class="cf">for</span> i <span class="kw">in</span> ix])</span>
@@ -381,7 +382,7 @@ rkskmt
 <span id="cb5-13"><a aria-label="13"></a>    <span class="cf">if</span> it <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">100</span>, <span class="dv">200</span>, <span class="dv">300</span>):</span>
 <span id="cb5-14"><a aria-label="14"></a>        <span class="bu">print</span>(<span class="ss">f"更新 </span><span class="sc">{</span>it<span class="sc">:3d}</span><span class="ss">回 | Loss: </span><span class="sc">{</span>loss<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="7d339959" class="cell" data-execution_count="5">
+<div id="5bbb2bcc" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-stdout">
 <pre><code>更新   1回 | Loss: 8.1778
 更新 100回 | Loss: 4.9580
@@ -411,7 +412,7 @@ rkskmt
 <span id="cb7-9"><a aria-label="9"></a>np.random.seed(<span class="dv">0</span>)</span>
 <span id="cb7-10"><a aria-label="10"></a><span class="bu">print</span>(generate(model, <span class="st">"吾輩は"</span>, <span class="dv">80</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="aa1eee19" class="cell" data-execution_count="7">
+<div id="0bded231" class="cell" data-execution_count="7">
 <div class="cell-output cell-output-stdout">
 <pre><code>吾輩は先生を愛するしょ奥に相後ー色きく、笑り紳遅密ら同じゃい方の事で云うに、始ンイ違もの伝をして出しじゃってす誤だいぜのは不予とうのだ」
 「いる。障を食って、であら、</code></pre>
@@ -511,7 +512,7 @@ rkskmt
 </div>
 </div>
 <div class="fragment">
-<div id="54bba042" class="cell" data-execution_count="8">
+<div id="af4d8a7b" class="cell" data-execution_count="8">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -571,7 +572,7 @@ rkskmt
 <span id="cb9-5"><a aria-label="5"></a>np.random.seed(<span class="dv">1</span>)</span>
 <span id="cb9-6"><a aria-label="6"></a><span class="bu">print</span>(generate(model, <span class="st">"吾輩は"</span>, <span class="dv">100</span>))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="1a81dd9a" class="cell" data-execution_count="10">
+<div id="bf02d515" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-stdout">
 <pre><code>吾輩は医者ice ではないから、背から云えないもんだね」と主人が謡で一部共機に帰る。「飄然と云うのもうたい。吾輩は先から、僕はこの紐にこの発明瞭に逢うたものだろうと思って帰った事で彼等はいろいろいろも分えな</code></pre>
 </div>
@@ -588,7 +589,7 @@ rkskmt
 <li><a href="./multihead-ffn.html#peek-multihead" class="peek">Multi-Head Attention</a>では、<span class="hl">各ヘッドがどこを見るかは学習で決まる</span>としていた</li>
 <li>訓練済みモデルに冒頭の一文を入力し、各層・各ヘッドの <strong>attention weight</strong> を取り出して見る</li>
 </ul>
-<div id="feee0657" class="cell" data-execution_count="11">
+<div id="971878e1" class="cell" data-execution_count="11">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -623,7 +624,7 @@ rkskmt
 <section id="名前はまだの-attention-weight" class="slide level2">
 <h2>「名前はまだ」の attention weight</h2>
 <div class="slide-body">
-<div id="0d542379" class="cell" data-execution_count="12">
+<div id="076f7d2e" class="cell" data-execution_count="12">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -658,7 +659,7 @@ rkskmt
 <section id="文字前のカッコを見るヘッド" class="slide level2">
 <h2>14文字前のカッコを見るヘッド</h2>
 <div class="slide-body">
-<div id="09ba3e07" class="cell" data-execution_count="13">
+<div id="aa5d778c" class="cell" data-execution_count="13">
 <div class="cell-output cell-output-display">
 <div>
 <figure>
@@ -818,7 +819,7 @@ rkskmt
 <section id="解答例" class="slide level2">
 <h2>解答例</h2>
 <div class="slide-body">
-<div id="dfadb90e" class="cell" data-execution_count="14">
+<div id="fec4200c" class="cell" data-execution_count="14">
 <details class="code-fold">
 <summary>解答例を見る</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode numberSource python number-lines code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a aria-label="1"></a><span class="co"># 問題1</span></span>
