@@ -108,7 +108,7 @@ print(p.sum())                          # 合計は1
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -160,7 +160,7 @@ $$
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -239,7 +239,7 @@ print(f"式: {dW[i, j]:.6f}  数値微分: {num:.6f}")
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -354,7 +354,7 @@ print(frozen["frz-train"], end="")
 #| eval: false
 #| label: frz-tables
 # reuse the kernel state from the training cell above (W, xs, ys, chars, stoi)
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 import numpy as np
 

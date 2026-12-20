@@ -266,7 +266,7 @@ print("語彙サイズ:", len(set(text)))
 ```{python}
 #| echo: false
 import matplotlib.pyplot as plt
-import japanize_matplotlib
+import matplotlib_fontja
 import pandas as pd
 
 plt.rcParams["font.size"] = 12

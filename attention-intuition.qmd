@@ -54,7 +54,7 @@ $$
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 
 pairs = [((1, 1), (2, 2), "同じ向き：内積 4"),

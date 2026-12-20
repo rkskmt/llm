@@ -73,7 +73,7 @@ print("「ょ→う」の回数:", N[stoi["ょ"], stoi["う"]])
 ```{python}
 #| echo: false
 import matplotlib.pyplot as plt
-import japanize_matplotlib
+import matplotlib_fontja
 import numpy as np
 import pandas as pd
 
@@ -181,7 +181,7 @@ print("P(・|し) =", P[stoi["し"], stoi["・"]].round(4))   # 「し」で終�
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -380,7 +380,7 @@ print([f"{a}→{b}:{N[stoi[a], stoi[b]]}" for a, b in zip(seq, seq[1:])])
 
 0. [chimei.csv](data/chimei.csv) を `data/` に配置し、本編のコードで `P` まで作る
 1. 「か」の行 `P[stoi["か"]]` から上位10個の添字を取る（`argsort` を利用）
-2. `plt.bar` で描画（x軸ラベルは文字。`import japanize_matplotlib` を入れる）
+2. 1行に1文字ずつ `print` で表示（文字、確率、棒の順。棒は `"■" * 個数` で作り、確率1%につき■1個）
 
 ### 問題2：名前の最後に来られる文字
 
@@ -407,8 +407,6 @@ print([f"{a}→{b}:{N[stoi[a], stoi[b]]}" for a, b in zip(seq, seq[1:])])
 #| echo: true
 #| code-fold: true
 #| code-summary: "解答例を見る"
-import japanize_matplotlib
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -425,12 +423,8 @@ P = N / N.sum(axis=1, keepdims=True)
 # 問題1
 row = P[stoi["か"]]
 top = row.argsort()[::-1][:10]
-plt.figure(figsize=(7, 3))
-plt.bar([chars[i] for i in top], row[top], color="#5dade2")
-plt.ylabel("確率")
-plt.title("「か」の次に来る文字トップ10")
-plt.tight_layout()
-plt.show()
+for i in top:
+    print(chars[i], f"{row[i]:.2f}", "■" * round(row[i] * 100))
 
 # 問題2
 enders = [chars[i] for i in range(1, 75) if N[i, 0] > 0]

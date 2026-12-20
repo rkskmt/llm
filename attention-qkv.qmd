@@ -177,7 +177,7 @@ print(out.round(3))
 ```{python}
 #| echo: false
 # reuse kernel state: weights
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 
 fig, ax = plt.subplots(figsize=(4.6, 4.0))

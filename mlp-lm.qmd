@@ -154,7 +154,7 @@ $$
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -197,7 +197,7 @@ print(ReLU().forward(x))     # 負の値だけ0になる
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -413,7 +413,7 @@ for s in made:
 #| echo: false
 #| eval: false
 #| label: frz-ctx-sweep
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 
 # reuse kernel state: windows(), train_names, val_names

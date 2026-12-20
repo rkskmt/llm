@@ -160,7 +160,7 @@ print(frozen["frz-generate"], end="")
 ::: {.fragment}
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 import pandas as pd
 
@@ -238,7 +238,7 @@ stoi = {c: i for i, c in enumerate(chars)}
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 from inspect_attention import attention_maps
 

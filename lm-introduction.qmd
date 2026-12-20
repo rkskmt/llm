@@ -136,7 +136,7 @@ A -> B -> C
 #| echo: false
 from collections import Counter
 
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 
 text = open("data/neko.txt", encoding="utf-8").read()

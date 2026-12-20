@@ -8,7 +8,7 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import japanize_matplotlib  # noqa: F401
+import matplotlib_fontja  # noqa: F401
 import matplotlib.pyplot as plt
 import torch
 

@@ -81,7 +81,7 @@ $$
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 
 logits = model.forward(np.array([[stoi[c] for c in "吾輩は"]]))[0, -1]
@@ -149,7 +149,7 @@ for label, T in [("A", 2.0), ("B", 0.2), ("C", 0.8)]:
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 
 logits = model.forward(np.array([[stoi[c] for c in "吾輩は"]]))[0, -1]
@@ -196,7 +196,7 @@ nxt = np.array([[np.random.choice(len(p), p=p)] for p in probs])   # 確率に�
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 
 fig, ax = plt.subplots(figsize=(8.0, 3.4))

@@ -165,7 +165,7 @@ print(f"位置を足した後の差: {diff:.4f}")
 import sys
 
 sys.path.append("tools/refimpl")
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 
 from inspect_attention import load_model
@@ -297,7 +297,7 @@ print(head.forward(np.random.randn(5, 8)).shape)
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 
 np.random.seed(3)

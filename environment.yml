@@ -22,5 +22,5 @@ dependencies:
   - d2  # diagram rendering for the quarto-d2 extension
   - pip
   - pip:
-      - japanize-matplotlib
+      - matplotlib-fontja
       - bertviz  # interactive attention head view (gpt-training, built by tools/refimpl/inspect_attention.py)

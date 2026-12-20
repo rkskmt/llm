@@ -39,7 +39,7 @@ subtitle: "規模・語彙・追加の訓練と、ハルシネーション"
 
 ```{python}
 #| echo: false
-import japanize_matplotlib
+import matplotlib_fontja
 import matplotlib.pyplot as plt
 
 fig, ax = plt.subplots(figsize=(7.5, 3.6))
