@@ -1935,6 +1935,25 @@ a.lightbox[href]::after {
 .reveal .slides p:has(> img:only-child),
 .reveal .slides p:has(> a:only-child > img){text-align:center}
 
+/* Lightbox zoom fills the window. GLightbox shows an image at its natural
+   pixel size, never larger, but reveal.js scales the slide to the window, so
+   an image could look smaller zoomed than on the slide; an SVG with only a
+   viewBox has no natural size and shrank to GLightbox's 200px min-width.
+   Ask for the height at which the image spans the window's width; GLightbox's
+   own max-height (the window, less any caption below the image) caps it, and
+   the width follows from the capped height through the image's aspect ratio
+   (--csk-lightbox-ratio, set by slide-ui.js). Without the ratio the
+   declaration is invalid and GLightbox's sizing applies. contain instead of
+   GLightbox's cover: when max-width still narrows the box (a caption placed
+   beside the image), the image is fitted inside it, never cropped. A zoomed-in
+   slide (.zoomed, GLightbox's click to view a large image at its full size)
+   keeps GLightbox's sizing. */
+.glightbox-container .gslide:not(.zoomed) .gslide-image img{
+  height:calc(100vw / var(--csk-lightbox-ratio));
+  width:auto;
+  object-fit:contain;
+}
+
 /* Scroll hint — a "more content below" nudge (created by slide-ui.js).
    When a slide taller than the frame is first shown, a chevron at the
    bottom center dips twice, then fades out. It lives in .slides (NOT the

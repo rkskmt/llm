@@ -1,6 +1,6 @@
 title: CleanSlideKit RevealJS
 author: rkskmt
-version: 1.18.0
+version: 1.18.1
 quarto-required: ">=1.4.0"
 contributes:
   formats:

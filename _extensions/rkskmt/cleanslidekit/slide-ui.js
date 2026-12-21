@@ -503,6 +503,56 @@
       } catch (e) {}
     }
 
+    // Lightbox zoom fills the window. GLightbox shows an image at its
+    // natural pixel size and only ever shrinks it to fit, while reveal.js
+    // scales the whole slide to the window: an image drawn larger on the
+    // slide than its pixel size comes out smaller in the zoom. An SVG with a
+    // viewBox but no width/height has no natural size at all, so the zoom
+    // falls back to GLightbox's 200px min-width. custom.css sizes the zoomed
+    // image from the window instead, which needs the image's aspect ratio;
+    // CSS cannot read that from an image, so publish it on the GLightbox
+    // slide as --csk-lightbox-ratio. The listener runs in the capture phase,
+    // before GLightbox's own load handler on the image, so GLightbox already
+    // measures the final size when it decides whether the image gets its
+    // click-to-zoom-in mode. The slide element keeps the property: GLightbox
+    // rewrites the image's and its parent's style attribute, never the
+    // slide's.
+    function initLightboxFit() {
+      document.addEventListener('load', function (e) {
+        try {
+          var img = e.target;
+          if (!img || img.tagName !== 'IMG') return;
+          var media = img.parentNode;
+          if (!media || !media.classList || !media.classList.contains('gslide-image')) return;
+          var slide = img.closest('.gslide');
+          if (!slide) return;
+          var ratio = lightboxImageRatio(img);
+          if (ratio > 0) slide.style.setProperty('--csk-lightbox-ratio', String(ratio));
+        } catch (err) {}
+      }, true);
+    }
+
+    // Lay the image out at a set width with every limit lifted, so its height
+    // follows from its own aspect ratio. naturalWidth/Height do not give the
+    // ratio of a viewBox-only SVG exactly: Chrome reports the 300x150 default
+    // fitted to the ratio and rounded to whole pixels (about 1% off for a
+    // wide diagram). The layout box ignores the transforms of GLightbox's
+    // open effect, and the large width keeps the whole-pixel rounding of
+    // offsetHeight negligible. The style attribute is restored before
+    // anything is painted.
+    function lightboxImageRatio(img) {
+      var saved = img.getAttribute('style');
+      img.style.cssText = 'flex:none;width:10000px;height:auto;min-width:0;min-height:0;' +
+                          'max-width:none;max-height:none';
+      var w = img.offsetWidth, h = img.offsetHeight;
+      if (saved === null) img.removeAttribute('style');
+      else img.setAttribute('style', saved);
+      if (w > 0 && h > 0) return w / h;
+      // not laid out (a hidden slide): the natural size is the best guess
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) return img.naturalWidth / img.naturalHeight;
+      return 0;
+    }
+
     // Tabset persistence: remember the selected tab per page and restore it
     // on the next visit — e.g. leaving an index's 後期 tab for a lecture and
     // coming back keeps 後期 active. Tabby dispatches a bubbling "tabby"
@@ -710,6 +760,7 @@
         createNav();
         initCodeExpand();
         fixDataUriLightbox();
+        initLightboxFit();
         initTabsetMemory();
         initScrollHint();
         disableIndexScrollSnap();
